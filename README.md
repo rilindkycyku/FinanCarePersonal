@@ -197,7 +197,8 @@ sa shpenzohet, sa mbetet dhe sa po kursesh.
   keni ruajtur më parë. Fotot shtohen kur regjistrohet transaksioni ose më vonë, nga ikona e
   kapëses te rreshti i tij, dhe hapen brenda aplikacionit me zmadhim e shkarkim. Ndryshimet ruhen
   vetëm kur konfirmohet formulari, pra mbyllja e dritares nuk prek asgjë; fshirja e transaksionit i
-  merr me vete edhe fotot e tij.
+  merr me vete edhe fotot e tij. Me sinkronizimin e lidhur, çelësi **«Sinkronizo edhe fotot e
+  faturave»** i çon ato edhe në pajisjet e tjera, përmes Storage të projektit tuaj Supabase.
 - **Monedhë tjetër për një shpenzim** - një abonim që faturohet në $ ndërsa profili juaj është në €:
   shkruani vlerën e faturës, monedhën dhe kursin - ruhet vlera e kthyer në monedhën tuaj (vlera
   origjinale mbahet për krahasim me ekstraktin e kartelës). Kursi i fundit për çdo monedhë mbahet
@@ -293,8 +294,8 @@ sa shpenzohet, sa mbetet dhe sa po kursesh.
   vendos serveri - pra fiton pajisja e fundit që sinkronizohet, edhe kur ora e telefonit është e
   gabuar. Fshirjet udhëtojnë si shënime varri, pra një transaksion i fshirë në telefon nuk
   rikthehet nga kompjuteri. Shkon vetëm ajo që
-  ndryshoi që nga hera e fundit, jo e gjithë baza. Fotot e faturave mbeten jashtë - për ato mbetet
-  arkivi ZIP. Çelësi *service_role* refuzohet me vetëdije: ai anashkalon rregullat e sigurisë dhe
+  ndryshoi që nga hera e fundit, jo e gjithë baza. Fotot e faturave sinkronizohen vetëm me çelësin e
+  tyre, përmes një bucket-i privat të Storage; pa të, për ato mbetet arkivi ZIP. Çelësi *service_role* refuzohet me vetëdije: ai anashkalon rregullat e sigurisë dhe
   nuk ka pse të ndodhet kurrë në një shfletues. Hapat, forma e tabelës dhe kufizimet janë te
   seksioni [Sinkronizimi mes pajisjeve](#sinkronizimi-mes-pajisjeve).
 - **Raportet** - faqja që i hap të katër raportet (java, muaji, tremujori, viti) brenda aplikacionit,
@@ -374,7 +375,8 @@ publikohet si faqe statike kudo.
 ## Të dhënat & privatësia
 
 Të gjitha të dhënat ndodhen **vetëm** në IndexedDB të shfletuesit tuaj (`financarepersonal`),
-përfshirë fotot e faturave - asnjë foto nuk ngarkohet askund. Asgjë nuk dërgohet në ndonjë server
+përfshirë fotot e faturave - asnjë foto nuk ngarkohet askund, përveç te projekti juaj Supabase kur
+e ndizni vetë sinkronizimin e fotove. Asgjë nuk dërgohet në ndonjë server
 dhe nuk kërkohet llogari. Pastrimi i të dhënave të faqes i fshin ato - përdorni
 **Eksporto / Importo** për të mbajtur një kopje JSON.
 
@@ -389,7 +391,8 @@ tregon çka ndryshon (nga `CHANGELOG.md`, që ndërtimi e publikon si `/ndryshim
 faqes) e tregon historinë edhe pa internet.
 
 I vetmi rast kur diçka del nga shfletuesi është kur e vendosni vetë: te faqja **Sinkronizimi**
-lidhni një projekt Supabase **tuajin** dhe që nga ai çast libri i llogarive (jo fotot) shkon te
+lidhni një projekt Supabase **tuajin** dhe që nga ai çast libri i llogarive (fotot vetëm kur ndizni
+edhe çelësin e tyre) shkon te
 *baza juaj*, në rajonin që zgjidhni ju, përmes HTTPS. Projekti, çelësi publik dhe sesioni ruhen në
 `localStorage` të kësaj pajisjeje - jo më të ndjeshme se vetë libri i llogarive, që tashmë ndodhet
 i plotë në të njëjtin shfletues. Ajo që mban të dhënat të mbyllura është rregulli RLS i skriptit:
@@ -651,8 +654,15 @@ përditësohet. Kjo ishte arsyeja pse kolona është `jsonb` që në fillim.
   **Paneli**, me një dritare që e thotë hapur dhe e çon me një buton te vendi ku zgjidhet - te
   fjalëkalimi, ose direkt te dritarja e konfigurimit, e cila hapet vetë me të mbërritur; shtyrja mbahet mend sa
   kohë aplikacioni rri i hapur, dhe kthehet herën tjetër sepse mbetet e vërtetë.
-- **Fotot e faturave nuk sinkronizohen**: janë binare dhe pjesa më e madhe e hapësirës, pra do të
-  kërkonin Supabase Storage. Për t&apos;i çuar diku tjetër mbetet arkivi ZIP.
+- **Fotot e faturave sinkronizohen vetëm me çelësin «Sinkronizo edhe fotot e faturave»**, që ruhet te
+  profili dhe vlen për çdo pajisje. Të dhënat e fotos (cilit transaksion i përket, emri, madhësia)
+  udhëtojnë si rreshta të zakonshëm të tabelës, me të njëjtat rregulla dhe shënime varri; vetë fotoja
+  shkon te bucket-i privat `financare-faturat` i Storage (migrimi 3 i skemës), te
+  `<user_id>/<id e faturës>`, ku rregullat lejojnë secilin vetëm te dosja e vet. Krahasimi bëhet
+  çdo herë nga e para - të dhënat, fotot e pajisjes dhe lista e bucket-it me madhësinë e secilës -
+  pa listë të vetme «të ngarkuarash» që mund të dalë nga hapi; madhësia e dallon foton e ringjeshur.
+  Fotoja ngarkohet ashtu siç është, pa shifrimin e kyçjes me gisht (atë çelës e ka vetëm një pajisje),
+  njësoj si rreshtat e tabelës. Pa çelësin, për t&apos;i çuar diku tjetër mbetet arkivi ZIP.
 - **Vendndodhjet e transaksioneve** sinkronizohen si çdo fushë tjetër, përveç nëse te faqja **Vendet**
   ndizet «Mos i dërgo vendndodhjet në cloud»: atëherë transaksioni shkon pa pikën dhe secila pajisje
   mban pikat e veta, edhe kur transaksionin e ndryshon një pajisje tjetër.

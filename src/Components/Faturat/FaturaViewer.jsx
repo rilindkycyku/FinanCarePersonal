@@ -3,6 +3,8 @@ import { Modal, Button, Spinner } from "react-bootstrap";
 import { ChevronLeft, ChevronRight, Download, X, ZoomIn, ZoomOut } from "lucide-react";
 import { saveAs } from "file-saver";
 import { getFaturaBlob } from "../../lib/db";
+import { shkarkoNjeFoto } from "../../lib/fotoCloud";
+import { eshteLidhur } from "../../lib/supabase";
 import { emriSkedarit, formatBytes } from "../../lib/images";
 import "./Faturat.css";
 
@@ -10,7 +12,27 @@ import "./Faturat.css";
  * Reads one invoice photo full size. The picture is fetched from IndexedDB only when it is opened
  * - the grids everywhere else run on the thumbnail carried in the metadata - and an image just
  * picked in a form is shown straight from the blob it already holds, before anything is saved.
+ *
+ * With photo sync on, a record can arrive before its picture: the background pass moves a batch at
+ * a time (fotoCloud.js). Opening such a photo fetches it from the project there and then, and keeps
+ * it, rather than saying it does not exist.
  */
+async function lexoFoton(fatura) {
+  if (fatura.blob) return fatura.blob;
+  const ketu = await getFaturaBlob(fatura.id);
+  if (ketu && !fatura.mungonSkedari) return ketu;
+  if (eshteLidhur()) {
+    try {
+      const ngaCloud = await shkarkoNjeFoto(fatura.id);
+      if (ngaCloud) return ngaCloud;
+    } catch (err) {
+      // Offline, or the project said no: the copy here, even an older one, beats an error.
+      if (!ketu) throw new Error(`fotoja nuk është shkarkuar ende në këtë pajisje (${err?.message || "pa lidhje"})`);
+    }
+  }
+  return ketu;
+}
+
 function FaturaViewer({ show, faturat = [], indeksi = 0, onHide, onNdrysho }) {
   const [url, setUrl] = useState(null);
   const [gabim, setGabim] = useState(null);
@@ -28,7 +50,7 @@ function FaturaViewer({ show, faturat = [], indeksi = 0, onHide, onNdrysho }) {
 
     (async () => {
       try {
-        const blob = fatura.blob || (await getFaturaBlob(fatura.id));
+        const blob = await lexoFoton(fatura);
         if (!blob) throw new Error("fotoja nuk u gjet");
         if (anuluar) return;
         objectUrl = URL.createObjectURL(blob);
@@ -48,7 +70,7 @@ function FaturaViewer({ show, faturat = [], indeksi = 0, onHide, onNdrysho }) {
 
   const shkarko = async () => {
     if (!fatura) return;
-    const blob = fatura.blob || (await getFaturaBlob(fatura.id));
+    const blob = await lexoFoton(fatura).catch(() => null);
     if (blob) saveAs(blob, emriSkedarit(fatura));
   };
 

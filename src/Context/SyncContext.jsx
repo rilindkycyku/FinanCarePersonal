@@ -15,6 +15,9 @@ const PRITJA_PAS_NDRYSHIMIT = 4000;
  * otherwise fire a request every time the mouse crosses the screen. */
 const FRESKIA = 60_000;
 
+/** The pause between two batches of photos while a backlog is still being moved. */
+const PRITJA_MES_FOTOVE = 1500;
+
 /** How often an open, visible app checks by itself. The other triggers are all events - a save, a
  * tab switch, coming back online - and none of them fires on the one device that is simply left
  * open on the dashboard while the day's spending is typed into the phone. */
@@ -46,6 +49,8 @@ export function SyncProvider({ children }) {
   const [online, setOnline] = useState(() => navigator.onLine);
   const kohaFundit = useRef(0);
   const afati = useRef(null);
+  const vazhdimiFotove = useRef(null);
+  const sinkronizoRef = useRef(null);
 
   useEffect(() => {
     const hiq = onKonfigurim(setKonfigurimi);
@@ -83,6 +88,14 @@ export function SyncProvider({ children }) {
         // projekti» against an empty project takes rows *away*, and a screen still showing them
         // would be the one moment the app lies about what it holds.
         if (permbledhja?.ndryshoi || permbledhja?.menyra) await reload();
+        // Photos move a batch per sync (fotoCloud.js), so a first upload of a year of invoices
+        // would otherwise crawl along at one batch per ten-minute check. While some are left, the
+        // next batch follows a moment later - unless the pass itself failed, where repeating it
+        // straight away would only fail again.
+        if (permbledhja?.fotot?.mbeten > 0 && !permbledhja.fotot.gabim) {
+          clearTimeout(vazhdimiFotove.current);
+          vazhdimiFotove.current = setTimeout(() => sinkronizoRef.current?.(), PRITJA_MES_FOTOVE);
+        }
         return permbledhja;
       } catch (err) {
         // The code travels with the message so the page can answer the one failure that has a
@@ -95,6 +108,12 @@ export function SyncProvider({ children }) {
     },
     [reload]
   );
+
+  // The continuation above is scheduled from inside the callback, which cannot name itself.
+  useEffect(() => {
+    sinkronizoRef.current = sinkronizoTani;
+  }, [sinkronizoTani]);
+  useEffect(() => () => clearTimeout(vazhdimiFotove.current), []);
 
   // At startup, once the ledger itself is on screen. Syncing before that would race the first
   // read and, on a slow phone, delay the only thing the user is waiting for.

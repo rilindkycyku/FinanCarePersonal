@@ -33,9 +33,10 @@
  * longer costs is a wrong clock - a phone an hour behind is not asked what time it is, only what
  * it changed.
  *
- * Invoice photos do not sync. They are binary and by far the largest thing stored, which makes
- * them a Supabase Storage job rather than a row in a table; the ZIP backup on the Eksporto /
- * Importo page is still the way to carry pictures to another device.
+ * Invoice photos sync only when the profile says `fotoNeCloud`, and then in two halves: their
+ * metadata as ordinary rows of the `faturat` store, here, and the pictures through the project's
+ * Storage bucket (fotoCloud.js), in a pass at the end of each sync. With the setting off, `faturat`
+ * is read past entirely (`lexoGjendjen`) and the ZIP backup remains the way to carry pictures.
  *
  * The pure half (what to send, what to apply) is separated from the half that touches the database
  * and the network, so the merge rules can be tested without either - see sinkronizimi.test.js.
@@ -47,6 +48,7 @@ import {
   shenoFshirjetShume,
 } from "./db";
 import { TABELA, lexoKonfigurimin, rest, ruajKonfigurimin, siguroSesionin } from "./supabase";
+import { STORI_FATURAVE, fotoNeCloud, fshiFototECloud, sinkronizoFotot } from "./fotoCloud";
 import { PREFIKSI_PAJISJES, STORI_META } from "./skema";
 import { pajisjaKjo, stampaPajisjes } from "./pajisja";
 import { paVendndodhje, ruajVendndodhjenLokale } from "./vendndodhjet";
@@ -65,6 +67,13 @@ const STORET_E_LEJUARA = new Set([...SINK_STORES, STORI_PROFILIT]);
  * long ledger to a handful of quick requests instead of one enormous one. */
 const KUFIRI_SHKARKIMIT = 500;
 const KUFIRI_DERGIMIT = 250;
+
+/**
+ * Fields a record carries for this device alone, left out of what is sent. The invoice thumbnail is
+ * a Blob - JSON would turn it into `{}` - and the receiving device draws its own from the picture;
+ * `mungonSkedari` is this device's note that its picture is not the one the record describes yet.
+ */
+const FUSHAT_VETEM_LOKALE = { [STORI_FATURAVE]: ["thumb", "mungonSkedari"] };
 
 export function celesiRreshtit(store, id) {
   return `${store}:${id}`;
@@ -237,6 +246,7 @@ export function rreshtiPerServer(rr, userId, pajisja = null, { paVendndodhje: pa
   // without its pin, and `apliko` keeps the local pin when that copy comes back down.
   const teDhenat = { ...((pa ? paVendndodhje(rr.store, rr.data) : rr.data) ?? {}) };
   delete teDhenat.sinkPezull;
+  for (const fusha of FUSHAT_VETEM_LOKALE[rr.store] ?? []) delete teDhenat[fusha];
   return {
     user_id: userId,
     store: rr.store,
@@ -273,17 +283,29 @@ export function rreshtiNgaServeri(row) {
 
 // ---- the database side ----
 
-export async function lexoGjendjen() {
+/**
+ * Everything sync looks at on this device. The invoice metadata is part of it only while photos
+ * sync (`meFotot`, read from the profile when not given): left out, it is not stamped, not counted
+ * as unsent, not pushed and not compared - the setting off means sync behaves exactly as it did
+ * before photos could sync at all.
+ */
+export async function lexoGjendjen(meFotot) {
   const [profili, fshirjet, ...listat] = await Promise.all([
     getProfile(),
     getFshirjet(),
     ...SINK_STORES.map((store) => getAll(store)),
   ]);
+  const fotot = meFotot ?? Boolean(profili?.fotoNeCloud);
   const storet = {};
   SINK_STORES.forEach((store, i) => {
+    if (store === STORI_FATURAVE && !fotot) return;
     storet[store] = listat[i];
   });
-  return { storet, profili: profili ?? null, fshirjet };
+  return {
+    storet,
+    profili: profili ?? null,
+    fshirjet: fotot ? fshirjet : fshirjet.filter((f) => f?.store !== STORI_FATURAVE),
+  };
 }
 
 /**
@@ -395,15 +417,20 @@ async function apliko({ shkruaj, fshi }, { vendndodhjetLokale = null } = {}) {
       await putProfileRaw({ ...rr.data, perditesuar: rr.perditesuar, sinkPezull: false });
       continue;
     }
+    // An invoice record arrives without its thumbnail (a Blob does not travel as JSON), and may
+    // describe a picture this device does not have yet - see `faturaNgaCloud`.
+    const faturatLokale =
+      store === STORI_FATURAVE ? new Map((await getAll(STORI_FATURAVE)).map((f) => [f.id, f])) : null;
     // The id is taken from the row rather than from the JSON: the row's key is what the whole
     // merge was decided on, so a payload disagreeing with it must not create a second record.
     await putRawShume(
       store,
       rreshtat.map((rr) => {
-        const data =
+        let data =
           vendndodhjetLokale && store === "transactions"
             ? ruajVendndodhjenLokale(rr.data, vendndodhjetLokale.get(rr.id))
             : rr.data;
+        if (faturatLokale) data = faturaNgaCloud(data, faturatLokale.get(rr.id));
         return { ...data, id: rr.id, perditesuar: rr.perditesuar, sinkPezull: false };
       })
     );
@@ -414,6 +441,17 @@ async function apliko({ shkruaj, fshi }, { vendndodhjetLokale = null } = {}) {
   // Anything written above exists again, so a tombstone this device is still holding for it would
   // otherwise travel back out and delete it everywhere.
   await hiqFshirjet(shkruaj.map((rr) => celesiRreshtit(rr.store, rr.id)));
+}
+
+/**
+ * An invoice record from the cloud, as it is kept here: with this device's own thumbnail, and with
+ * `mungonSkedari` when the picture on this device is not the one the record describes - none at
+ * all, or one of another size (re-encoded on the other device). The photo pass then fetches the
+ * right one (fotoCloud.js); until it does, the old thumbnail is better than an empty square.
+ */
+export function faturaNgaCloud(data, lokal) {
+  const paSkedar = !lokal || Boolean(lokal.mungonSkedari) || Number(lokal.madhesia) !== Number(data?.madhesia);
+  return { ...data, thumb: lokal?.thumb ?? null, mungonSkedari: paSkedar };
 }
 
 async function shkarkoRreshtat(nga) {
@@ -1060,13 +1098,25 @@ async function ekzekuto({ ngaFillimi: kerkuar = false, menyra = null } = {}) {
     // that has not decided yet - and by the starter lists (`kerkoShkarkimTePlote` in db.js), whose
     // fixed ids need the cloud's own version to come down and beat them.
     const shkarkimIPlote = ngaFillimi || paVendim || Boolean(k.shkarkimIPloteTjeter);
-    const rreshtat = await shkarkoRreshtat(shkarkimIPlote ? "" : k.pulledAt);
+    let rreshtat = await shkarkoRreshtat(shkarkimIPlote ? "" : k.pulledAt);
+
+    // Photos on or off for this run - from the profile in this very batch as well as the local one.
+    // Off, their rows are left where they are, as if this release had never learned to read them.
+    // Switched on by the batch itself, the local state is read again with the invoices in it, so
+    // they are compared with what came down instead of being overwritten as unknown.
+    const fotot = fotoNeCloud(gjendja.profili, rreshtat);
+    // Switched on elsewhere and learned of only now: any invoice rows from an earlier time the
+    // setting was on were filtered out of past pulls and lie behind the watermark, so the next run
+    // takes the whole table once.
+    const fotoSapoNdezur = fotot && !gjendja.storet[STORI_FATURAVE] && !shkarkimIPlote;
+    if (!fotot) rreshtat = rreshtat.filter((rr) => rr.store !== STORI_FATURAVE);
+    else if (!gjendja.storet[STORI_FATURAVE]) gjendja = await lexoGjendjen(true);
 
     // Cleared only now, with the whole cloud copy already in hand: a download that failed half way
     // must leave the device exactly as it was, not empty.
     if (menyra === MENYRAT.MERR) {
       await pastroStoretSink();
-      gjendja = await lexoGjendjen();
+      gjendja = await lexoGjendjen(fotot);
     }
 
     // Joining a copy is the one time an unsent local change is not the newer truth - it is whatever
@@ -1110,6 +1160,20 @@ async function ekzekuto({ ngaFillimi: kerkuar = false, menyra = null } = {}) {
     // row another device wrote while this sync was in flight - the one class of change that would
     // then never be downloaded at all.
     const pulledAt = Math.max(plani.maxTs, Date.parse(k.pulledAt) || 0);
+
+    // The pictures, once their records are in step. Never fatal: the ledger has synced whatever
+    // happens to a photo, and a project still short of migration 3 is told so on the sync page
+    // rather than failing every sync. Not on a device still deciding what to do with the cloud copy
+    // - that device is read-only until it has.
+    let fotoPerm = null;
+    if (fotot && !paVendim) {
+      try {
+        fotoPerm = await sinkronizoFotot();
+      } catch (err) {
+        fotoPerm = { gabim: err?.message || "Fotot nuk u sinkronizuan.", kodi: err?.kodi || null };
+      }
+    }
+
     const permbledhja = {
       kur: new Date().toISOString(),
       gabim: null,
@@ -1118,6 +1182,7 @@ async function ekzekuto({ ngaFillimi: kerkuar = false, menyra = null } = {}) {
       // Carried into the saved summary so the page can go on saying "this device has not decided"
       // after a reload, rather than only in the moment the sync returned.
       kerkohetVendim: paVendim,
+      fotot: fotoPerm,
     };
     ruajKonfigurimin({
       pulledAt: pulledAt ? new Date(pulledAt).toISOString() : "",
@@ -1125,7 +1190,7 @@ async function ekzekuto({ ngaFillimi: kerkuar = false, menyra = null } = {}) {
       // the cloud is now the flag on each record, not anything derived from this.
       pushedAt: nisi,
       ngaFillimiTjeter: false,
-      shkarkimIPloteTjeter: false,
+      shkarkimIPloteTjeter: fotoSapoNdezur,
       // Answering the question is what settles it, and it stays settled from then on.
       ...(menyra ? { lidhjaVerifikuar: true } : {}),
       // Left alone when this run pushed nothing, so a quiet sync does not erase what the last
@@ -1151,7 +1216,15 @@ async function ekzekuto({ ngaFillimi: kerkuar = false, menyra = null } = {}) {
         .catch(() => undefined);
     }
 
-    return { ...permbledhja, menyra, stampuar, riparuar, anashkaluar: plani.anashkaluar, ndryshoi: permbledhja.marre > 0 };
+    return {
+      ...permbledhja,
+      menyra,
+      stampuar,
+      riparuar,
+      anashkaluar: plani.anashkaluar,
+      // A downloaded picture changes what is on screen too: its thumbnail.
+      ndryshoi: permbledhja.marre > 0 || (fotoPerm?.shkarkuar ?? 0) > 0,
+    };
   } catch (err) {
     ruajKonfigurimin({
       fundit: { kur: new Date().toISOString(), gabim: err?.message || "Sinkronizimi dështoi.", marre: 0, derguar: 0 },
@@ -1186,6 +1259,10 @@ export async function numeroCloud() {
  */
 export async function fshiCloud() {
   const k = await siguroSesionin();
+  // The pictures first, and best effort: a project without the bucket has none to delete, and the
+  // table is what the button is mainly about. Left behind, they would be invisible to every device
+  // (no record points at them any more) and would go on filling the project's storage.
+  await fshiFototECloud().catch(() => undefined);
   await rest(`${TABELA}?user_id=eq.${encodeURIComponent(k.userId)}`, {
     method: "DELETE",
     headers: { Prefer: "return=minimal" },

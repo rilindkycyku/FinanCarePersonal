@@ -3,12 +3,14 @@ import { useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, Col, Form, InputGroup, Row, Spinner } from "react-bootstrap";
 import {
   AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Cloud, CloudOff, Code2, Copy, Database, ExternalLink,
-  KeyRound, Laptop, LogIn, RefreshCw, Save, ScrollText, ShieldCheck, Smartphone, Trash2, Wand2, X,
+  Image as IkonaFotos, KeyRound, Laptop, LogIn, RefreshCw, Save, ScrollText, ShieldCheck, Smartphone, Trash2, Wand2, X,
 } from "lucide-react";
 import ModaliKonfigurimit from "./ModaliKonfigurimit";
 import ModaliLidhjes from "./ModaliLidhjes";
 import { emriStorit, rreshtatKrahasimit } from "./emratStoreve";
 import FushaSekrete from "./FushaSekrete";
+import Ndihme from "../Ndihme";
+import { useData } from "../../Context/DataContext";
 import { useDialog } from "../../Context/DialogContext";
 import { useSync } from "../../Context/SyncContext";
 import {
@@ -20,6 +22,8 @@ import {
   permbledhjaLidhjes, riparoTani, rivendosKufijte,
 } from "../../lib/sinkronizimi";
 import { pajisjaKjo, riemertoPajisjen } from "../../lib/pajisja";
+import { kerkoShkarkimTePlote } from "../../lib/db";
+import { formatBytes } from "../../lib/images";
 
 /** ms epoch / ISO → "10.08.2026, 21:14", or a dash when it never happened. */
 function kohaLexueshme(vlera) {
@@ -99,6 +103,8 @@ function lexoParametratKonfigurimit() {
 function PanelaSinkronizimit() {
   const dialog = useDialog();
   const { konfigurimi, lidhur, automatik, duke, gabim, sinkronizoTani, pastroGabimin } = useSync();
+  const { profile, faturat, saveProfile } = useData();
+  const fotoNeCloud = Boolean(profile?.fotoNeCloud);
 
   // Prefilled from what is already saved, for the one case where this form comes back on a device
   // that was connected: a refresh the project refused (password changed, project paused) drops the
@@ -428,6 +434,58 @@ function PanelaSinkronizimit() {
    * numbers that disagree should not have to wait a day for the app to notice what they can
    * already see.
    */
+  /**
+   * Photo sync on or off. The setting is on the profile, so it reaches every device with the next
+   * sync - one switch for the whole account, not one per phone.
+   *
+   * Switching it on asks first, because it is the one setting here that sends something new to the
+   * project and something big: the pictures, unencrypted by the fingerprint lock (that key exists on
+   * this device only), into a bucket whose free allowance other apps in the same project share. A
+   * full download is asked for too: invoice rows from an earlier time the setting was on lie behind
+   * this device's watermark.
+   */
+  const handleFotot = async (ndez) => {
+    if (ndez) {
+      const ok = await dialog.confirm(
+        <>
+          Fotot e faturave ngarkohen te projekti juaj Supabase (Storage, bucket-i privat{" "}
+          <code>financare-faturat</code>) dhe shkarkohen në pajisjet e tjera.
+          <ul className="text-start mt-2 mb-2 ps-4">
+            {faturat.length > 0 && (
+              <li>
+                Tani ka <strong>{faturat.length}</strong> foto, rreth{" "}
+                <strong>{formatBytes(faturat.reduce((sa, f) => sa + (f.madhesia || 0), 0))}</strong>.
+              </li>
+            )}
+            <li>Plani falas i Supabase jep 1 GB Storage për projekt, të ndarë me aplikacionet e tjera në të.</li>
+            <li>
+              Si transaksionet, fotot ruhen te projekti pa shifrimin e kyçjes me gisht - atë çelës e ka vetëm kjo
+              pajisje. I mbron rregulli që secili sheh vetëm dosjen e vet.
+            </li>
+          </ul>
+        </>,
+        { title: "Sinkronizo edhe fotot", confirmLabel: "Aktivizo", cancelLabel: "Jo tani", variant: "info" }
+      );
+      if (!ok) return;
+    }
+    setPune("fotot");
+    try {
+      await saveProfile({ ...profile, fotoNeCloud: ndez });
+      if (ndez) kerkoShkarkimTePlote();
+      const permbledhja = await sinkronizoTani();
+      if (!ndez) {
+        njofto(
+          "info",
+          "Fotot nuk sinkronizohen më. Ato që janë ngarkuar mbeten te projekti derisa të fshini kopjen në cloud; çdo pajisje i mban të vetat."
+        );
+      } else if (permbledhja?.fotot?.kodi === "pa-bucket") {
+        njofto("warning", permbledhja.fotot.gabim, true);
+      }
+    } finally {
+      setPune(null);
+    }
+  };
+
   const handleRiparo = async () => {
     setPune("riparo");
     try {
@@ -464,7 +522,7 @@ function PanelaSinkronizimit() {
           Kjo pajisje bëhet kopje e projektit tuaj. Çdo transaksion, kategori apo llogari që ndodhet{" "}
           <strong>vetëm këtu</strong> fshihet dhe nuk kthehet dot.
           <ul className="text-start mt-2 mb-2 ps-4">
-            <li>Fotot e faturave nuk preken - ato nuk sinkronizohen fare.</li>
+            <li>Fotot e faturave që ruhen këtu nuk fshihen.</li>
             <li>Të dhënat te projekti nuk preken.</li>
           </ul>
           Nëse nuk jeni i sigurt, mbyllni këtë dhe zgjidhni <strong>Bashko</strong>.
@@ -903,6 +961,57 @@ function PanelaSinkronizimit() {
               asgjë nuk del nga shfletuesi derisa ta shtypni butonin vetë.
             </div>
 
+            <Form.Check
+              type="switch"
+              id="sync-fotot"
+              className="mb-1"
+              label={
+                <>
+                  <IkonaFotos size={15} className="me-1" /> Sinkronizo edhe fotot e faturave
+                </>
+              }
+              checked={fotoNeCloud}
+              disabled={Boolean(pune) || duke}
+              onChange={(e) => handleFotot(e.target.checked)}
+            />
+            <Ndihme className="fcp-row-sub mb-2">
+              Fotot ngarkohen te Storage i projektit tuaj dhe shkarkohen në pajisjet e tjera. Vlen për të
+              gjitha pajisjet njëherësh. Kërkon versionin 3 të skemës së projektit.
+            </Ndihme>
+            {fotoNeCloud && fundit?.fotot && (
+              <div className="small mb-3">
+                {fundit.fotot.gabim ? (
+                  <Alert variant="warning" className="py-2 px-3 small mb-0">
+                    Fotot nuk u sinkronizuan: {fundit.fotot.gabim}
+                    {fundit.fotot.kodi === "pa-bucket" && (
+                      <div className="mt-2">
+                        <Button variant="outline-light" size="sm" onClick={() => setSqlHapur(true)}>
+                          <Wand2 size={15} className="me-1" /> Përditëso projektin
+                        </Button>
+                      </div>
+                    )}
+                  </Alert>
+                ) : (
+                  <span className="text-muted">
+                    Fotot herën e fundit: <strong>{fundit.fotot.ngarkuar}</strong> u ngarkuan,{" "}
+                    <strong>{fundit.fotot.shkarkuar}</strong> u shkarkuan
+                    {fundit.fotot.fshire > 0 && (
+                      <>
+                        , <strong>{fundit.fotot.fshire}</strong> u fshinë nga projekti
+                      </>
+                    )}
+                    {fundit.fotot.mbeten > 0 && (
+                      <>
+                        {" "}· edhe <strong>{fundit.fotot.mbeten}</strong> në radhë
+                      </>
+                    )}
+                    {fundit.fotot.deshtuar > 0 && <> · {fundit.fotot.deshtuar} dështuan, provohen sërish</>}.
+                  </span>
+                )}
+              </div>
+            )}
+            {!(fotoNeCloud && fundit?.fotot) && <div className="mb-3" />}
+
             <div className="d-flex flex-wrap gap-2">
               <Button className="btn-primary" onClick={() => handleSinkronizo(false)} disabled={duke || Boolean(pune)}>
                 {duke ? <Spinner animation="border" size="sm" className="me-2" /> : <RefreshCw size={16} className="me-1" />}
@@ -1048,7 +1157,8 @@ function PanelaSinkronizimit() {
                   {ndarja.teNjejta} rekorde ndodhen në të dyja anët, {ndarja.vetemLokale} vetëm
                   këtu dhe {ndarja.vetemCloud} vetëm te projekti. Numërohen edhe shënimet e
                   fshirjeve, prandaj një shifër këtu mund të jetë më e madhe se ajo që shfaqin
-                  faqet. Fotot e faturave nuk sinkronizohen dhe nuk numërohen fare.
+                  faqet. Fotot numërohen si rekorde vetëm kur sinkronizohen; vetë figurat rrinë te
+                  Storage, jo te tabela.
                 </div>
               </>
             )}
@@ -1235,9 +1345,10 @@ function PanelaSinkronizimit() {
             zgjidhni ju, dhe udhëtojnë përmes HTTPS. FinanCarePersonal mbetet pa server.
           </li>
           <li>
-            <strong>Fotot e faturave nuk sinkronizohen.</strong> Ato janë pjesa më e madhe e
-            hapësirës dhe kërkojnë Supabase Storage; për t&apos;i çuar në një pajisje tjetër
-            përdorni kopjen ZIP te faqja <strong>Eksporto / Importo</strong>.
+            <strong>Fotot e faturave sinkronizohen vetëm nëse e aktivizoni.</strong> Atëherë
+            ngarkohen te Storage i projektit tuaj (bucket-i privat, migrimi 3 i skemës) dhe
+            shkarkohen në pajisjet e tjera. Pa të, për t&apos;i çuar në një pajisje tjetër përdorni
+            kopjen ZIP te faqja <strong>Eksporto / Importo</strong>.
           </li>
           <li>
             <strong>Fiton ndryshimi më i fundit.</strong> Nëse i njëjti transaksion redaktohet në

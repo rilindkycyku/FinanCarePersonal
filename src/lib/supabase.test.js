@@ -13,7 +13,7 @@ import {
   SQL_INSTALIMI, kontrolloCelesin, linkuSqlEditor, normalizoUrl, referencaProjektit,
   shtegiRegjistrimit, verifikoSkemen,
 } from "./supabase";
-import { MIGRIMET, SKEMA_VERSIONI, TABELA } from "./skema";
+import { BUCKET_FATURAVE, MIGRIMET, SKEMA_VERSIONI, TABELA } from "./skema";
 
 const jwt = (payload) => `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify(payload))}.firma`;
 
@@ -119,6 +119,7 @@ describe("verifikoSkemen", () => {
           accessToken: "access",
           refreshToken: "refresh",
           skadonMe: Date.now() + 3_600_000,
+          userId: "perdoruesi-1",
           ...patch,
         }),
       ],
@@ -146,13 +147,36 @@ describe("verifikoSkemen", () => {
     expect(fetchMock.mock.calls[0][0]).toBe(`${url}/rest/v1/${TABELA}?select=record_id&limit=1`);
     expect(fetchMock.mock.calls.every(([adresa]) => adresa.startsWith(url))).toBe(true);
     // One check per migration, in order, and then the answer written back - so this holds however
-    // many migrations the app has grown since.
-    expect(fetchMock.mock.calls.filter(([, opsionet]) => opsionet?.method === "GET")).toHaveLength(
-      MIGRIMET.length
+    // many migrations the app has grown since. A table migration is checked with a GET through
+    // PostgREST; the bucket of migration 3 by listing the user's own folder in Storage.
+    const kontrollet = fetchMock.mock.calls.filter(
+      ([adresa, opsionet]) => opsionet?.method === "GET" || adresa.includes("/storage/v1/object/list/")
     );
+    expect(kontrollet).toHaveLength(MIGRIMET.length);
+    expect(kontrollet.at(-1)[0]).toBe(`${url}/storage/v1/object/list/${BUCKET_FATURAVE}`);
+    expect(JSON.parse(kontrollet.at(-1)[1].body).prefix).toBe("perdoruesi-1/");
     // The project is told too, so a second device reads the answer instead of guessing.
+    expect(fetchMock.mock.calls.at(-1)[0]).toContain(`/rest/v1/${TABELA}`);
     expect(fetchMock.mock.calls.at(-1)[1].method).toBe("POST");
     expect(ruajtja(ruajtur).skemaVersioni).toBe(SKEMA_VERSIONI);
+  });
+
+  it("stops before the photo bucket when Storage does not have it yet", async () => {
+    // A project that ran migrations 1-2 but not 3: the table answers, Storage says the bucket is
+    // missing. That is "at 2", not "at 3" - and not a failure of the whole check either.
+    const ruajtur = stubKonfigurimin();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (adresa) =>
+        adresa.includes("/storage/v1/")
+          ? new Response(JSON.stringify({ statusCode: "404", error: "Bucket not found", message: "Bucket not found" }), { status: 400 })
+          : new Response("[]", { status: 200 })
+      )
+    );
+
+    await expect(verifikoSkemen(0)).resolves.toBe(2);
+    expect(ruajtja(ruajtur).skemaVersioni).toBe(2);
+    await expect(verifikoSkemen(2)).rejects.toMatchObject({ kodi: "pakryer" });
   });
 
   it("records nothing when the script has not been run", async () => {

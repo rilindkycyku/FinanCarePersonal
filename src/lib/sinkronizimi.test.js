@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  KOHA_PARA_SINKRONIZIMIT, STORI_PROFILIT, celesiRreshtit, gjendjaLokale, mungojneNeCloud,
+  KOHA_PARA_SINKRONIZIMIT, STORI_PROFILIT, celesiRreshtit, faturaNgaCloud, gjendjaLokale, mungojneNeCloud,
   ndryshimetLokale, numriLokal, pajisjaPaTeDhena, pastampuarat, planiIAplikimit, rreshtiNgaServeri,
   rreshtiPerServer, sipasStorit, vendndodhjetVetemLokale,
 } from "./sinkronizimi";
@@ -606,5 +606,51 @@ describe("vendndodhjetVetemLokale", () => {
     ];
     expect(vendndodhjetVetemLokale({}, zbritur)).toBe(true);
     expect(vendndodhjetVetemLokale({}, zbritur.slice(0, 1))).toBe(false);
+  });
+});
+
+describe("faturat (fotot) në sinkronizim", () => {
+  it("sends an invoice record without its thumbnail or this device's own notes", () => {
+    // The thumbnail is a Blob: JSON would turn it into `{}`, and the other device draws its own.
+    const rr = {
+      store: "faturat",
+      id: "f1",
+      perditesuar: 10,
+      data: { id: "f1", transaksioniId: "t1", madhesia: 120, thumb: { blob: true }, mungonSkedari: true, sinkPezull: true },
+    };
+    expect(rreshtiPerServer(rr, "user-1").data).toEqual({ id: "f1", transaksioniId: "t1", madhesia: 120 });
+  });
+
+  it("leaves those fields alone on every other store", () => {
+    const rr = { store: "transactions", id: "t1", perditesuar: 10, data: { id: "t1", thumb: "x" } };
+    expect(rreshtiPerServer(rr, "user-1").data.thumb).toBe("x");
+  });
+
+  it("keeps this device's thumbnail when the record comes back down", () => {
+    const lokal = { id: "f1", madhesia: 120, thumb: "miniatura" };
+    expect(faturaNgaCloud({ id: "f1", madhesia: 120, emri: "i ri" }, lokal)).toEqual({
+      id: "f1",
+      madhesia: 120,
+      emri: "i ri",
+      thumb: "miniatura",
+      mungonSkedari: false,
+    });
+  });
+
+  it("marks the picture as missing when the record is new here or describes another size", () => {
+    expect(faturaNgaCloud({ id: "f1", madhesia: 120 }, undefined)).toMatchObject({ thumb: null, mungonSkedari: true });
+    expect(faturaNgaCloud({ id: "f1", madhesia: 90 }, { id: "f1", madhesia: 120, thumb: "t" })).toMatchObject({
+      thumb: "t",
+      mungonSkedari: true,
+    });
+    // Still missing from an earlier batch: an unchanged record must not clear the note.
+    expect(faturaNgaCloud({ id: "f1", madhesia: 120 }, { id: "f1", madhesia: 120, mungonSkedari: true })).toMatchObject({
+      mungonSkedari: true,
+    });
+  });
+
+  it("accepts invoice rows from the cloud as a synced store", () => {
+    const plani = planiIAplikimit([remote("faturat", "f1", 50)], gjendjaLokale({}));
+    expect(plani.shkruaj.map((rr) => rr.id)).toEqual(["f1"]);
   });
 });

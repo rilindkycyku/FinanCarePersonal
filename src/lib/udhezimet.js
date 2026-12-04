@@ -1320,7 +1320,7 @@ export const UDHEZIMET = [
     keshilla: [
       "Sinkronizimi çon vetëm ajo që ndryshoi që nga hera e fundit, jo të gjithë bazën; fshirjet udhëtojnë si shënime varri, pra një transaksion i fshirë në telefon nuk rikthehet nga kompjuteri.",
       "Orën e rreshtave e vendos serveri, pra fiton pajisja e fundit që sinkronizohet - edhe kur ora e telefonit është e gabuar.",
-      "Fotot e faturave nuk sinkronizohen: për to mbetet arkivi ZIP. Çelësi service_role refuzohet me vetëdije, sepse anashkalon rregullat e sigurisë.",
+      "Fotot e faturave sinkronizohen vetëm me çelësin «Sinkronizo edhe fotot e faturave»: atëherë ngarkohen te Storage i projektit tuaj (kërkon versionin 3 të skemës) dhe shkarkohen vetë në pajisjet e tjera. Pa të, për to mbetet arkivi ZIP. Çelësi service_role refuzohet me vetëdije, sepse anashkalon rregullat e sigurisë.",
       "Gjendjen e sinkronizimit e tregon ikona e resë te shiriti i sipërm - e qetë kur gjithçka është në rregull, e kuqe kur përpjekja e fundit dështoi ose kur ndryshimet presin pa dalë dot.",
       "Kur aplikacioni përditësohet dhe projektit tuaj i duhet një hap i ri, faqja e thotë vetë me butonin «Përditëso projektin» ose «Riparo kopjen në cloud» - ekzekutimi i sërishëm i skriptit është i sigurt.",
       "Njoftimi i kopjes rezervë matet me sa transaksione janë shtuar që nga kopja e fundit - dy javë pa regjistruar asgjë nuk janë i njëjti rrezik me dy javë punë.",

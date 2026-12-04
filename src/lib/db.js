@@ -65,10 +65,14 @@ const STORI_SIGURISE = "siguria";
 const CELESI_KYCJES = "kycja";
 
 /**
- * The stores whose records take part in sync, and the id of the profile record inside it. Invoice
- * photos are deliberately absent: they are binary, they are by far the largest thing here, and
- * they would need Supabase Storage rather than a table - the ZIP backup remains the way to move
- * pictures between devices.
+ * The stores whose records take part in sync, and the id of the profile record inside it.
+ *
+ * `faturat` is the invoice photos' *metadata* only, and only while the profile says
+ * `fotoNeCloud` - sync reads past it otherwise (`lexoGjendjen` in sinkronizimi.js). The pictures
+ * themselves never go into the table: they are binary and by far the largest thing here, so they
+ * travel through the project's Storage bucket instead (fotoCloud.js), and `faturaSkedaret` stays
+ * out of this list for good. The thumbnail inside the metadata record is a Blob, which JSON cannot
+ * carry, so it is left behind on the way up and rebuilt from the downloaded photo on the way down.
  */
 export const SINK_STORES = [
   STORES.accounts,
@@ -81,6 +85,7 @@ export const SINK_STORES = [
   STORES.planet,
   STORES.grupet,
   STORES.udhetimet,
+  STORES.faturat,
 ];
 
 export const SINK_PROFILE_ID = PROFILE_KEY;
@@ -666,6 +671,17 @@ export async function putRawShume(store, records) {
  * stores — a deletion without its tombstone would be undone by the next sync. */
 export function fshiRawShume(store, hyrjet) {
   if (hyrjet.length === 0) return Promise.resolve();
+  // An invoice deleted on another device takes its picture with it here too - the metadata is what
+  // synced, but the picture is what fills the disk, and nothing would ever point at it again.
+  if (store === STORES.faturat) {
+    return withStores([store, STORES.fshirjet, STORES.faturaSkedaret], "readwrite", (objektet, varret, skedaret) => {
+      hyrjet.forEach(({ id, perditesuar }) => {
+        objektet.delete(id);
+        skedaret.delete(id);
+        varret.put({ celesi: `${store}:${id}`, store, id, perditesuar, sinkPezull: false });
+      });
+    });
+  }
   return withStores([store, STORES.fshirjet], "readwrite", (objektet, varret) => {
     hyrjet.forEach(({ id, perditesuar }) => {
       objektet.delete(id);
@@ -735,12 +751,17 @@ export function clearStore(store) {
  *
  * The profile is deliberately left alone (the cloud's copy overwrites it a moment later if there
  * is one, and if there is not, the device keeps its own currency and targets rather than losing
- * them), and so are the invoice photos, which do not sync and would be destroyed for nothing. The
+ * them), and so are the invoice photos - their metadata too, although it can sync: the picture
+ * beside it may exist nowhere else (photo sync off, or not uploaded yet), and a photo whose
+ * transaction does not come back is swept up at the next load anyway (`fshiFaturatJetime`). The
  * tombstones have to go with the records: a tombstone kept here would travel straight back out and
  * delete the very row that has just been downloaded.
  */
 export async function pastroStoretSink() {
-  await Promise.all([...SINK_STORES.map((store) => clearStore(store)), clearStore(STORES.fshirjet)]);
+  await Promise.all([
+    ...SINK_STORES.filter((store) => store !== STORES.faturat).map((store) => clearStore(store)),
+    clearStore(STORES.fshirjet),
+  ]);
 }
 
 /**
@@ -828,17 +849,49 @@ export function getAllData() {
 
 // ---- invoice photos ----
 
-/** Metadata + picture in one transaction, so a half-written invoice can never be left behind. */
+/**
+ * Metadata + picture in one transaction, so a half-written invoice can never be left behind.
+ *
+ * Stamped like `put`, because the metadata syncs: a new or re-encoded picture is a change the other
+ * devices have to hear about. `mungonSkedari` goes - the picture written here is the one the record
+ * describes, by definition.
+ */
 export async function ruajFaturen(meta, blob) {
+  const { mungonSkedari: _mungonSkedari, ...paster } = meta;
+  const stamped = { ...paster, perditesuar: Date.now(), sinkPezull: true };
   const [metaGati, blobGati] = await Promise.all([
-    pergatit(STORES.faturat, meta, meta.id),
-    pergatit(STORES.faturaSkedaret, blob, meta.id),
+    pergatit(STORES.faturat, stamped, stamped.id),
+    pergatit(STORES.faturaSkedaret, blob, stamped.id),
   ]);
   await shkruaj([
     [STORES.faturat, metaGati],
-    [STORES.faturaSkedaret, blobGati, meta.id],
+    [STORES.faturaSkedaret, blobGati, stamped.id],
   ]);
-  return meta;
+  njoftoNdryshim();
+  return stamped;
+}
+
+/**
+ * A picture that came down from the cloud, written beside the metadata sync already applied - with
+ * the thumbnail rebuilt from it. Silent and unstamped, like `putRaw`: nothing changed here, this
+ * device only caught up, and stamping it would send the record straight back out as news.
+ */
+export async function ruajFaturenNgaCloud(meta, blob) {
+  const { mungonSkedari: _mungonSkedari, ...paster } = meta;
+  const [metaGati, blobGati] = await Promise.all([
+    pergatit(STORES.faturat, paster, paster.id),
+    pergatit(STORES.faturaSkedaret, blob, paster.id),
+  ]);
+  await shkruaj([
+    [STORES.faturat, metaGati],
+    [STORES.faturaSkedaret, blobGati, paster.id],
+  ]);
+  return paster;
+}
+
+/** The ids that have a picture on this device - keys only, so nothing is read or decrypted. */
+export function idteMeSkedar() {
+  return withStore(STORES.faturaSkedaret, "readonly", (s) => s.getAllKeys()).then((k) => new Set(k ?? []));
 }
 
 /** The full-size image, read on demand when a picture is opened. */
@@ -846,11 +899,15 @@ export function getFaturaBlob(id) {
   return withStore(STORES.faturaSkedaret, "readonly", (s) => s.get(id)).then((v) => hap(STORES.faturaSkedaret, v, id));
 }
 
+/** Deletes an invoice and leaves a tombstone, like `remove` - with photo sync on, that is how the
+ * deletion reaches the other devices and the bucket. */
 export function fshiFaturen(id) {
   return withStores([STORES.faturat, STORES.faturaSkedaret], "readwrite", (faturat, skedaret) => {
     faturat.delete(id);
     skedaret.delete(id);
-  });
+  })
+    .then(() => shenoFshirjen(STORES.faturat, id))
+    .then(() => njoftoNdryshim());
 }
 
 export function faturatPerTransaksion(transaksioniId) {

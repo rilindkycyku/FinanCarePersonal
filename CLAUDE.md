@@ -31,7 +31,7 @@ npm run dev       # vite --host
 npm run build
 npm run preview
 npm run lint      # eslint . — must stay at 0 errors (4 pre-existing warnings)
-npm test          # vitest run — 37 files, 869 tests, all green
+npm test          # vitest run — 38 files, 890 tests, all green
 npm run test:watch
 npm run ikonat    # regenerates the icons and the two wordmark PNGs from Logo.svg (Playwright)
 ```
@@ -89,6 +89,7 @@ imports, so keep doing that unless you are converting deliberately.
 | `kategorite.js` | Subcategories (one optional `prindi` field), family/tree/search helpers |
 | `etiketat.js` | Free-form tags stored as `etiketat: string[]` on the transaction itself |
 | `sinkronizimi.js` | Two-way sync: pure merge half + IO half |
+| `fotoCloud.js` | Invoice photos through the user's Storage bucket: `planiFotove` (what to upload/download/delete, pure), the pass at the end of each sync, on-demand download |
 | `supabase.js` | Hand-rolled ~fetch client (no `@supabase/supabase-js`, ~120 kB for 4 calls) |
 | `skema.js` | Numbered SQL migrations for the *user's* project |
 | `pajisja.js` | This device's id/name, stamped on pushed rows |
@@ -167,11 +168,19 @@ Read the header comments of `sinkronizimi.js`, `db.js` and `skema.js` before cha
 - Deletions leave **tombstones** in the `fshirjet` store; never hard-delete a synced record.
 - Conflict rule: **last device to sync wins, per record** — except that a newly connected device
   pulls and never pushes until the user has decided what to do with what is in the cloud.
-- Photos never sync (ZIP backup is the way to move them).
+- Photos sync **only** while the profile has `fotoNeCloud`. Then the `faturat` metadata is an
+  ordinary synced store (thumbnail and `mungonSkedari` are stripped on the way up - `FUSHAT_VETEM_LOKALE`)
+  and the pictures go to the Storage bucket `financare-faturat` at `<user_id>/<invoice id>`
+  (`fotoCloud.js`), unencrypted like every row. With it off, `lexoGjendjen` leaves `faturat` out
+  entirely and incoming invoice rows are dropped, so sync behaves as before. `faturaSkedaret` never
+  syncs; `pastroStoretSink` never clears `faturat`. No record of what was uploaded is kept: each pass
+  compares metadata, local picture keys and the bucket listing, and the **size** tells a re-encoded
+  picture from the old copy.
 - `SINK_STORES` lists the synced stores; new stores must be added there consciously.
 - A project may be **shared with the user's other apps** (GuestSeat, Tavolina). FinanCare owns
-  `financare_records` and nothing else: the policy, trigger and index are all named after it, and the
-  setup script must never touch anything outside it. Sign-up sends an explicit `redirect_to`
+  `financare_records` and the Storage bucket `financare-faturat` (migration 3, policies named
+  `financare_faturat_*`) and nothing else: everything is named after them, and the setup script
+  must never touch anything outside them. Sign-up sends an explicit `redirect_to`
   (`shtegiRegjistrimit`) because **Site URL** is the one project-wide setting and it belongs to
   whichever app claimed it first.
 - `skema.js` migrations are **append-only, idempotent and additive**. A shipped migration has
@@ -239,7 +248,7 @@ Stores are declared in `STORES` in `db.js`. Ids are `makeId(prefix)` → `tx_…
 
 - `profile` (single record, key `main`): `emri`, `monedha`, `teArdhuratMujore`,
   `objektiviKursimit`, `limitiDitor`, `njoftimeLimiti|Buxheti|Qellimi|Pagesa`, `cilesiaFaturave`,
-  `njeLlogari`, `llogariaKryesoreId`.
+  `njeLlogari`, `llogariaKryesoreId`, `fotoNeCloud` (photo sync on for every device).
 - `accounts`: `emri`, `lloji` (`kryesore|kesh|bank|karte|kursim|investim|kredi`),
   `bilanciFillestar`, `ngjyra`, `shenim`, `arkivuar`.
 - `categories`: `emri`, `lloji` (`hyrje|shpenzim`), `prindi` (subcategory parent id or null),
@@ -272,7 +281,10 @@ Stores are declared in `STORES` in `db.js`. Ids are `makeId(prefix)` → `tx_…
   date), `dataFillimit`, `dataMbarimit`, `monedha` + `kursi` (the place's currency, or null),
   `buxheti` (or null), `ngjyra`, `shenim`. The dates only decide which trip the form auto-tags a new
   *expense* with, and what "per day" means.
-- `faturat` / `faturaSkedaret`: photo metadata + full blobs.
+- `faturat` / `faturaSkedaret`: photo metadata + full blobs. `faturat` is synced (with
+  `fotoNeCloud`) and written through `ruajFaturen` (stamped) / `ruajFaturenNgaCloud` (silent); a
+  record from the cloud whose picture is not here yet carries `mungonSkedari: true`. `madhesia` is
+  always the size of the picture stored beside it.
 - `fshirjet`: tombstones keyed `${store}:${id}`.
 - `siguria` (not in `STORES`, key `kycja`): the lock's settings - wrapped data key, passkey id + PRF
   salt, recovery-code salt, `afatiMinuta`, and `migrimi` while a switch on/off is under way.
@@ -286,7 +298,7 @@ version — and note that an upgrade blocked by another open tab is surfaced thr
 
 - Vitest, no DOM environment, no jsdom setup file. Tests sit next to the code as `*.test.js`.
 - Everything tested is pure: `finance`, `csv`, `sinkronizimi`, `kategorite`, `etiketat`, `format`,
-  `grupet`, `huat`, `udhetimet`, `tabela`, the receipt split (`ndarja.test.js`), `vendndodhjet`, `ndryshimet`,
+  `grupet`, `huat`, `udhetimet`, `tabela`, `fotoCloud`, the receipt split (`ndarja.test.js`), `vendndodhjet`, `ndryshimet`,
   `options`, `calc`, `periudhat`, `raportet`, `raporti`, `raportFigurat`, `raportGrafike`,
   `raportEmail`, `paralajmerimet`, `njoftimet`, `abonimet`, `viti`, `zerat`, `skema`, `supabase`,
   `transferQr`, `pajisja`, `instalimi`, `udhezimet`, plus the naming half of `exportPdf`

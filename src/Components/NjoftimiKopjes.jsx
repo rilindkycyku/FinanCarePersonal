@@ -43,7 +43,7 @@ function NjoftimiKopjes({ veprimi = true, className = "mb-4" }) {
           kopja.sinkronizuar ? (
             <>
               Këto <strong>{transactions.length}</strong> transaksione janë te ky shfletues dhe te projekti juaj
-              Supabase - por asnjëherë në një skedar. Fotot e faturave nuk sinkronizohen fare, dhe një gabim i vetëm te
+              Supabase - por asnjëherë në një skedar. Fotot e faturave sinkronizohen vetëm kur e aktivizoni, dhe një gabim i vetëm te
               sinkronizimi prek të dyja anët njëherësh.
             </>
           ) : (

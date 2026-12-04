@@ -30,7 +30,7 @@
 
 import { dekriptoTekst, enkriptoTekst } from "./shifrimi";
 import {
-  ID_SKEMES, MIGRIMET, SKEMA_VERSIONI, SQL_INSTALIMI, STORI_META, TABELA, VERSIONI_PARA_NUMERIMIT,
+  BUCKET_FATURAVE, ID_SKEMES, MIGRIMET, SKEMA_VERSIONI, SQL_INSTALIMI, STORI_META, TABELA, VERSIONI_PARA_NUMERIMIT,
   migrimetPezull,
 } from "./skema";
 
@@ -560,6 +560,116 @@ export async function rest(shtegu, { method = "GET", body, headers = {}, kthePer
   });
 }
 
+// ---- Storage: the invoice photos ----
+//
+// The photos go to a private bucket in the user's own project (`BUCKET_FATURAVE`, migration 3),
+// through the Storage REST API with the same session and key as everything above. Four calls are
+// all the app needs, which is the same reason PostgREST is reached by hand rather than through
+// `@supabase/supabase-js`.
+
+/** One Storage request. Answers the raw `Response` when it succeeded, so a download can take the
+ * body as a Blob; turns the failures worth telling apart into codes. */
+async function storage(shtegu, { method = "GET", body, headers = {} } = {}) {
+  const k = await siguroSesionin();
+  let res;
+  try {
+    res = await fetch(`${k.url}/storage/v1/${shtegu}`, {
+      method,
+      headers: { apikey: k.anonKey, Authorization: `Bearer ${k.accessToken}`, ...headers },
+      body,
+    });
+  } catch {
+    throw gabimi("Projekti nuk u arrit - kontrolloni internetin.", "rrjeti");
+  }
+  if (res.ok) return res;
+
+  const data = await trupi(res);
+  const teksti = data?.message || data?.error || "";
+  // Storage answers a bucket that does not exist with 400 and a 404 inside the body. That is the
+  // project still short of migration 3 - not a broken photo - so it gets its own code and the
+  // instruction that fixes it.
+  if (/bucket not found/i.test(teksti)) {
+    throw gabimi(
+      `Projekti nuk ka ende vendin për fotot ("${BUCKET_FATURAVE}"). Te faqja Sinkronizimi, përditësoni skemën e projektit.`,
+      "pa-bucket"
+    );
+  }
+  if (res.status === 404 || /object not found|not_found/i.test(teksti) || String(data?.statusCode) === "404") {
+    throw gabimi("Foto nuk gjendet te projekti.", "pa-foto");
+  }
+  if (res.status === 401 || res.status === 403 || /row-level security|unauthorized/i.test(teksti)) {
+    throw gabimi("Projekti nuk e lejoi veprimin me foton - kontrolloni që migrimi 3 është ekzekutuar.", "leje");
+  }
+  if (res.status === 413 || /payload too large|maximum allowed size/i.test(teksti)) {
+    throw gabimi("Foto është më e madhe se sa lejon projekti.", "madhesia");
+  }
+  throw gabimi(teksti || `Storage u përgjigj me gabimin ${res.status}.`, "server");
+}
+
+/** Where a photo sits in the bucket: the user's own folder, then the invoice id. The first folder
+ * is what the policies of migration 3 compare with `auth.uid()`. */
+export function shtegiFotos(userId, id) {
+  return `${userId}/${id}`;
+}
+
+const KUFIRI_LISTIMIT = 1000;
+
+/**
+ * Every photo this user has in the bucket, `id → size in bytes`. The size is what tells a photo that
+ * was re-encoded on one device apart from the copy still in the cloud (see fotoCloud.js).
+ */
+export async function listoFotot() {
+  const k = await siguroSesionin();
+  const fotot = new Map();
+  for (let offset = 0; ; offset += KUFIRI_LISTIMIT) {
+    const res = await storage(`object/list/${BUCKET_FATURAVE}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prefix: `${k.userId}/`,
+        limit: KUFIRI_LISTIMIT,
+        offset,
+        sortBy: { column: "name", order: "asc" },
+      }),
+    });
+    const lista = (await trupi(res)) ?? [];
+    for (const objekti of Array.isArray(lista) ? lista : []) {
+      // A folder placeholder has no id and no metadata; only real objects count.
+      if (!objekti?.name || !objekti?.id) continue;
+      fotot.set(objekti.name, Number(objekti.metadata?.size) || 0);
+    }
+    if (!Array.isArray(lista) || lista.length < KUFIRI_LISTIMIT) return fotot;
+  }
+}
+
+/** Uploads one photo, replacing any copy already there under the same id. */
+export async function ngarkoFoton(id, blob) {
+  const k = await siguroSesionin();
+  await storage(`object/${BUCKET_FATURAVE}/${shtegiFotos(k.userId, encodeURIComponent(id))}`, {
+    method: "POST",
+    headers: { "Content-Type": blob.type || "application/octet-stream", "x-upsert": "true", "cache-control": "3600" },
+    body: blob,
+  });
+}
+
+/** Downloads one photo as a Blob - through the authenticated route, since the bucket is private. */
+export async function shkarkoFoton(id) {
+  const k = await siguroSesionin();
+  const res = await storage(`object/authenticated/${BUCKET_FATURAVE}/${shtegiFotos(k.userId, encodeURIComponent(id))}`);
+  return res.blob();
+}
+
+/** Deletes photos by invoice id. Storage takes a list, so a batch is one request. */
+export async function fshiFotot(idte) {
+  if (idte.length === 0) return;
+  const k = await siguroSesionin();
+  await storage(`object/${BUCKET_FATURAVE}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prefixes: idte.map((id) => shtegiFotos(k.userId, id)) }),
+  });
+}
+
 /**
  * Calls an Edge Function in the user's own project, signed in as the user.
  *
@@ -678,7 +788,11 @@ export async function verifikoSkemen(nga = 0) {
   for (const m of pezull) {
     if (!m.verifikimi) break;
     try {
-      await rest(m.verifikimi);
+      // A bucket is not something PostgREST can see, so a migration that makes one is checked by
+      // listing the user's own folder in it - which only answers once the bucket and its read
+      // policy are both there.
+      if (m.verifikimi.storage) await listoFotot();
+      else await rest(m.verifikimi);
     } catch (err) {
       if (PA_PERGJIGJE.has(err?.kodi)) throw err;
       break;

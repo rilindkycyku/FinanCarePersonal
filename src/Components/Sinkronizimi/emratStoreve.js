@@ -16,6 +16,7 @@ const EMRAT = {
   planet: ["plan", "plane"],
   grupet: ["grup", "grupe"],
   udhetimet: ["udhëtim", "udhëtime"],
+  faturat: ["foto fature", "foto faturash"],
   profile: ["profil", "profili"],
 };
 
@@ -31,7 +32,7 @@ export function emriStorit(store, shume = false) {
  * because that is the ledger; the rest in descending order of how often anybody looks. */
 export const RENDI_STOREVE = [
   "transactions", "categories", "accounts", "borxhet", "planet", "grupet", "udhetimet", "budgets", "goals", "recurring",
-  "profile",
+  "faturat", "profile",
 ];
 
 /**

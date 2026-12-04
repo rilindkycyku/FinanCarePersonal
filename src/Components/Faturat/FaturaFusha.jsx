@@ -157,7 +157,8 @@ function FaturaFusha({ faturat = [], onChange, ndihma }) {
       <Ndihme>
         {faturat.length > 0 ? (
           <>
-            {faturat.length} foto · {formatBytes(totali)} - ruhen vetëm në këtë shfletues.
+            {faturat.length} foto · {formatBytes(totali)} -{" "}
+            {profile?.fotoNeCloud ? "ruhen këtu dhe te projekti juaj Supabase." : "ruhen vetëm në këtë shfletues."}
           </>
         ) : (
           ndihma || "Fotoja e faturës zvogëlohet dhe ruhet bashkë me transaksionin, në këtë pajisje."

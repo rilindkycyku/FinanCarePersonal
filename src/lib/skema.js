@@ -27,7 +27,8 @@
  * transaction, an account or a category needs nothing here at all. That is the whole reason the
  * table is shaped the way it is. Migration 1 is the schema as it has always been; migration 2 adds
  * the two columns that say which device wrote a row - the one question the records themselves
- * cannot answer, since the same account is signed in on every device.
+ * cannot answer, since the same account is signed in on every device. Migration 3 adds the one
+ * thing a row cannot hold: a place for the invoice photos (`BUCKET_FATURAVE`).
  */
 
 /** One table holds every record, keyed by (user, store, id) - see `MIGRIMET` below. A table per
@@ -49,6 +50,18 @@ export const ID_SKEMES = "skema";
  * `pajisja:<id>`. Kept in the cloud rather than on each device for the obvious reason - the point
  * is for the phone to be able to say what the tablet did. */
 export const PREFIKSI_PAJISJES = "pajisja:";
+
+/**
+ * The Storage bucket the invoice photos go to (migration 3) - the one thing outside the table this
+ * app owns in someone's project, so it carries the app's name the way the table, its policy and its
+ * trigger do. A project shared with GuestSeat or Tavolina gets a bucket nobody else will ever
+ * collide with, and the policies below never name any bucket but this one.
+ *
+ * Private: a picture is reached only with the owner's session, never by a public link. Each photo
+ * sits under `<user id>/<invoice id>`, and the first folder of the path is what the policies check -
+ * the same "only my own rows" rule as the table, spelled the way Storage spells it.
+ */
+export const BUCKET_FATURAVE = "financare-faturat";
 
 const sql1 = `-- FinanCarePersonal · sinkronizimi (migrimi 1)
 
@@ -118,6 +131,45 @@ where store = 'meta' and record_id = 'skema';
 notify pgrst, 'reload schema';
 `;
 
+const sql3 = `-- FinanCarePersonal · fotot e faturave (migrimi 3)
+
+-- Fotot nuk shkojnë te tabela - janë binare dhe gjëja më e madhe që mban aplikacioni -
+-- por te një bucket privat i Storage, me emrin e aplikacionit që të mos përplaset me
+-- asgjë tjetër te një projekt i ndarë.
+insert into storage.buckets (id, name, public)
+values ('${BUCKET_FATURAVE}', '${BUCKET_FATURAVE}', false)
+on conflict (id) do nothing;
+
+-- Secili përdorues sheh dhe shkruan vetëm dosjen e vet: <user_id>/<id e faturës>.
+-- Ngarkimi i një fotoje që ekziston (pas ringjeshjes) është "upsert", prandaj duhen
+-- të katër: lexim, shtim, përditësim dhe fshirje.
+drop policy if exists "financare_faturat_lexo" on storage.objects;
+create policy "financare_faturat_lexo" on storage.objects
+  for select to authenticated
+  using (bucket_id = '${BUCKET_FATURAVE}' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "financare_faturat_shto" on storage.objects;
+create policy "financare_faturat_shto" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = '${BUCKET_FATURAVE}' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "financare_faturat_ndrysho" on storage.objects;
+create policy "financare_faturat_ndrysho" on storage.objects
+  for update to authenticated
+  using (bucket_id = '${BUCKET_FATURAVE}' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = '${BUCKET_FATURAVE}' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "financare_faturat_fshi" on storage.objects;
+create policy "financare_faturat_fshi" on storage.objects
+  for delete to authenticated
+  using (bucket_id = '${BUCKET_FATURAVE}' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Përditëso shënimin e versionit të skemës për përdoruesit ekzistues
+update public.${TABELA}
+set data = jsonb_set(coalesce(data, '{}'::jsonb), '{versioni}', '3'::jsonb)
+where store = 'meta' and record_id = 'skema';
+`;
+
 /**
  * The migrations, in order. `emri` is what the user is told is about to happen to their database -
  * "run migration 4" means nothing to anybody, so each one says what it does in a few words.
@@ -128,6 +180,10 @@ notify pgrst, 'reload schema';
  * the honest one is asked of the database itself (`verifikoSkemen` in lib/supabase.js). A migration
  * that adds a column verifies by selecting it; one that only adds an index has nothing to select
  * and can leave the field out, in which case the migration before it is as far as checking goes.
+ *
+ * Migration 3 creates nothing PostgREST can see - a bucket lives in Storage - so its check is
+ * `{ storage: bucket }` instead of a path: listing the user's own folder in that bucket, which
+ * answers only once the bucket and its read policy both exist (`verifikoSkemen`).
  */
 export const MIGRIMET = [
   {
@@ -141,6 +197,12 @@ export const MIGRIMET = [
     emri: "Gjurma e pajisjes që e dërgoi çdo rresht",
     sql: sql2,
     verifikimi: `${TABELA}?select=device_id&limit=1`,
+  },
+  {
+    versioni: 3,
+    emri: "Vendi për fotot e faturave (Storage) dhe rregullat që e mbajnë privat",
+    sql: sql3,
+    verifikimi: { storage: BUCKET_FATURAVE },
   },
 ];
 

@@ -204,6 +204,23 @@ export async function ringjeshFaturen(blob, celesiCilesise) {
   }
 }
 
+/**
+ * The thumbnail alone, from a picture that is already stored - for one that came down from the
+ * cloud. Only the full picture travels (the thumbnail is a Blob inside the metadata record, which
+ * the table's JSON cannot carry), so the device that receives it draws its own. The picture itself
+ * is left exactly as it arrived: re-encoding it would change its size, and the size is how the two
+ * devices tell an unchanged photo from a re-encoded one (fotoCloud.js).
+ */
+export async function krijoMiniaturen(blob) {
+  const burimi = await dekodo(blob);
+  try {
+    const { blob: vogel } = await vizato(burimi, THUMB_ANE, tipiDales(), THUMB_CILESIA);
+    return vogel;
+  } finally {
+    burimi.close?.();
+  }
+}
+
 /** Download name for a stored invoice. The picture was re-encoded on the way in, so the extension
  * comes from what is actually stored - a HEIC picked on an iPhone is downloaded as the WebP/JPEG
  * it became, not under a name no viewer could open. */
