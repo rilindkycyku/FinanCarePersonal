@@ -116,6 +116,9 @@ sa shpenzohet, sa mbetet dhe sa po kursesh.
   Borxhet»** e çon pjesën tuaj te **Borxhet & Kartelat** si *Hua e Dhënë* ose *Borxh Personal* -
   herën tjetër vetëm diferencën e re - ku kthimet regjistrohen si zakonisht. Fatura që e paguani ju
   mund të regjistrohet edhe si shpenzim në llogari.
+- **Makina** - te një mbushje karburanti shkruani litrat (ose çmimin për litër) dhe kilometrat që nga
+  mbushja e fundit; faqja tregon konsumin në L/100 km, koston për 100 km, dhe gjithçka tjetër që merr
+  makina (servis, parkim, sigurim, garazh) muaj pas muaji. Mbushjet janë transaksione të zakonshme.
 - **Udhëtimet** - një udhëtim është një etiketë me data, me monedhën e vendit dhe një buxhet nëse doni.
   Gjatë ditëve të tij çdo shpenzim i ri hapet me etiketën e udhëtimit dhe në monedhën e vendit; paneli
   tregon koston, sa mbetet nga buxheti dhe sa mund të shpenzoni në ditë deri në kthim. Faqja e udhëtimit

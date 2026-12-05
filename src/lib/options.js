@@ -237,8 +237,8 @@ export const DEFAULT_CATEGORIES = [
   { id: "cat_default_telefon", emri: "Telefon & Internet", lloji: "shpenzim", ngjyra: "#0ea5e9", ikona: "Smartphone" },
   { id: "cat_default_transport", emri: "Transport", lloji: "shpenzim", ngjyra: "#3b82f6", ikona: "Car" },
   // Karburant and Veshje start new expenses as monthly (`kategoriaMujore`): a tank or a coat lasts
-  // weeks, not a day. Only a fresh install gets this - a ledger that already holds these rows keeps
-  // its own, since seeds only fill in what is missing and always lose to what the cloud holds.
+  // weeks, not a day. Every other starter category that is not consumed day by day is monthly too,
+  // but read, not written: `KATEGORITE_MUJORE_PARAZGJEDHUR` in kategorite.js says why.
   { id: "cat_default_karburant", emri: "Karburant", lloji: "shpenzim", ngjyra: "#eab308", ikona: "Fuel", ritmiParazgjedhur: "mujor" },
   { id: "cat_default_shendetesi", emri: "Shëndetësi", lloji: "shpenzim", ngjyra: "#f43f5e", ikona: "HeartPulse" },
   { id: "cat_default_argetim", emri: "Argëtim", lloji: "shpenzim", ngjyra: "#ec4899", ikona: "Film" },

@@ -31,7 +31,7 @@ npm run dev       # vite --host
 npm run build
 npm run preview
 npm run lint      # eslint . — must stay at 0 errors (4 pre-existing warnings)
-npm test          # vitest run — 38 files, 890 tests, all green
+npm test          # vitest run — 39 files, 907 tests, all green
 npm run test:watch
 npm run ikonat    # regenerates the icons and the two wordmark PNGs from Logo.svg (Playwright)
 ```
@@ -105,6 +105,7 @@ imports, so keep doing that unless you are converting deliberately.
 | `abonimet.js` | Detects repeating payments already in the history |
 | `grupet.js` | Shared-expense groups: bill splitting in cents, pairwise balances, fewest transfers, the delta carried into `borxhet` |
 | `huat.js` | Loans from the transaction form: the four actions, name matching against existing notes (`sugjeroBorxhet`), the note line a linked transaction adds, keeping it in step on edit |
+| `makina.js` | The car: fuel litres/km carried on fuel transactions (`karburanti`), consumption and cost per 100 km (distance-weighted), the car's spending by category and month |
 | `udhetimet.js` | Trips: a tag with dates, currency and budget; the trip's figures, the form's auto-tagging (`aplikoUdhetimin`), tagging after the fact |
 | `vendndodhjet.js` | Transaction location pins: cleaning, clustering into places, renaming, the sync opt-out strip/keep |
 | `viti.js` | Year-vs-previous-year page |
@@ -255,7 +256,8 @@ Stores are declared in `STORES` in `db.js`. Ids are `makeId(prefix)` → `tx_…
   `ngjyra`, `ikona`, `arkivuar`.
 - `transactions`: `data` (ISO `yyyy-MM-dd`), `lloji` (`hyrje|shpenzim|transfer`), `vlera`,
   `llogariaId`, `llogariaDestinacionId`, `kategoriaId`, `pershkrimi`, `shenim`, `etiketat[]`,
-  `qellimiId`, `perseritjaId`, `borxhiId`, `planiId`, `grupiId`, `vendndodhja` (`{ lat, lng, saktesia,
+  `qellimiId`, `perseritjaId`, `borxhiId`, `planiId`, `grupiId`, `karburanti` (`{ litra, km }` or null,
+  fuel-category expenses only - see `makina.js`), `vendndodhja` (`{ lat, lng, saktesia,
   emri }` or null - see `vendndodhjet.js`; stripped from pushes when the profile has
   `vendndodhjaVetemPajisje`), `krijuar` (set once — it orders same-day
   rows), `ritmi` (`"mujor"` = spread over the month instead of charged to today; legacy
@@ -298,7 +300,7 @@ version — and note that an upgrade blocked by another open tab is surfaced thr
 
 - Vitest, no DOM environment, no jsdom setup file. Tests sit next to the code as `*.test.js`.
 - Everything tested is pure: `finance`, `csv`, `sinkronizimi`, `kategorite`, `etiketat`, `format`,
-  `grupet`, `huat`, `udhetimet`, `tabela`, `fotoCloud`, the receipt split (`ndarja.test.js`), `vendndodhjet`, `ndryshimet`,
+  `grupet`, `huat`, `udhetimet`, `makina`, `tabela`, `fotoCloud`, the receipt split (`ndarja.test.js`), `vendndodhjet`, `ndryshimet`,
   `options`, `calc`, `periudhat`, `raportet`, `raporti`, `raportFigurat`, `raportGrafike`,
   `raportEmail`, `paralajmerimet`, `njoftimet`, `abonimet`, `viti`, `zerat`, `skema`, `supabase`,
   `transferQr`, `pajisja`, `instalimi`, `udhezimet`, plus the naming half of `exportPdf`

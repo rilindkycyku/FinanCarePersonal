@@ -12,7 +12,7 @@ import FaturaFusha from "./Faturat/FaturaFusha";
 import VendndodhjaFusha from "./VendndodhjaFusha";
 import Ndihme from "./Ndihme";
 import { makeId, sinkronizoFaturat, STORES } from "../lib/db";
-import { currencySymbol, formatMoney, toNumber, todayISO } from "../lib/format";
+import { currencySymbol, formatMoney, formatNumber, toNumber, todayISO } from "../lib/format";
 import { etiketatE, pastroEtiketat, perdorimiEtiketave } from "../lib/etiketat";
 import {
   RITMI_MUJOR, convertedAmount, currencyFields, dailyLimit, goalProgress, ndajFaturen, pjesetENdarjes,
@@ -24,6 +24,7 @@ import { emriIPlote, kategoriTeHapura, kategoriaMujore } from "../lib/kategorite
 import { pastroVendndodhjen } from "../lib/vendndodhjet";
 import { aplikoUdhetimin, udhetimiPerFormular } from "../lib/udhetimet";
 import { debtTypeMeta } from "../lib/options";
+import { cmimiILitrit, eshteKarburant, litratNgaCmimi, pastroKarburantin, shifratEMbushjes } from "../lib/makina";
 import { VEPRIMET_E_BORXHIT, kategoriaPerVeprimin, perditesoLidhjen, regjistroNeBorxh, sugjeroBorxhet, veprimiIBorxhit } from "../lib/huat";
 import "./ModalForms.css";
 
@@ -53,6 +54,13 @@ const blank = (lloji = "shpenzim") => ({
   ritmiAuto: null,
   // `{ lat, lng, saktesia, emri }` once the user presses the location button - see vendndodhjet.js.
   vendndodhja: null,
+  // A refuel's litres and trip kilometres (makina.js). The price per litre is form-only: whichever of
+  // litres / price was typed last is the one kept (`karburantiNga`), and the other is worked out
+  // from the amount, so the driver types what the pump or the sign in front of them shows.
+  karburantiLitra: "",
+  karburantiCmimi: "",
+  karburantiKm: "",
+  karburantiNga: "litra",
 });
 
 /** The form's "hua / borxh me dikë" section, closed - see huat.js. */
@@ -154,6 +162,10 @@ function ShtoTransaksionin({
         // `jashteLimitit` is the name this shipped under for two releases.
         ritmi: initial.ritmi || (initial.jashteLimitit === true ? RITMI_MUJOR : null),
         vendndodhja: pastroVendndodhjen(initial.vendndodhja),
+        karburantiLitra: initial.karburanti?.litra ? String(initial.karburanti.litra) : "",
+        karburantiCmimi: "",
+        karburantiKm: initial.karburanti?.km ? String(initial.karburanti.km) : "",
+        karburantiNga: "litra",
         ritmiPrekur: false,
         ritmiAuto: null,
       });
@@ -329,6 +341,11 @@ function ShtoTransaksionin({
   /** Whether this expense belongs to the month rather than to today - the purchase's own answer,
    * since the same category holds both the weekly shop and the once-a-season stock-up. */
   const mujorTani = tx.ritmi === RITMI_MUJOR;
+  const meKarburant = tx.lloji === "shpenzim" && eshteKarburant(categories, tx.kategoriaId, profile);
+  const vleraNumer = toNumber(tx.vlera);
+  const litratTani = tx.karburantiNga === "cmimi" ? litratNgaCmimi(vleraNumer, tx.karburantiCmimi) : tx.karburantiLitra;
+  const cmimiTani = tx.karburantiNga === "litra" ? cmimiILitrit(vleraNumer, tx.karburantiLitra) : tx.karburantiCmimi;
+  const shifratKarburantit = meKarburant ? shifratEMbushjes(vleraNumer, { litra: litratTani, km: tx.karburantiKm }) : null;
 
   const veprimiBorxhit = isTransfer ? null : veprimiIBorxhit(tx.lloji, lidhja.veprimi);
   // A note picked for one direction stops counting once the type or the action points the other way.
@@ -519,6 +536,9 @@ function ShtoTransaksionin({
       krijuar: tx.krijuar || new Date().toISOString(),
       ritmi: tx.ritmi === RITMI_MUJOR ? RITMI_MUJOR : null,
       vendndodhja: pastroVendndodhjen(tx.vendndodhja),
+      // Litres and trip kilometres of a refuel; nothing on any other expense, and nothing when both
+      // were left empty - the amount alone is still a perfectly good fuel expense.
+      karburanti: meKarburant ? pastroKarburantin({ litra: litratTani, km: tx.karburantiKm }) : null,
       // Carried through like the debt link above, so editing a bill's transaction from here keeps
       // it attached to its shared-expense group.
       grupiId: tx.grupiId || null,
@@ -541,6 +561,9 @@ function ShtoTransaksionin({
      * person's answer for the whole receipt), each part starts from its own category.
      */
     const rekordet = ndarja.rekordet.map((r, i) => {
+      // The litres and kilometres describe the fill, so they stay on the top row only: a coffee
+      // split off the same receipt did not burn any fuel, and a second copy would count it twice.
+      if (i > 0 && r.karburanti) r = { ...r, karburanti: null };
       if (i === 0 || tx.ritmiPrekur || tx.lloji !== "shpenzim") return r;
       const mujore = kategoriaMujore(categories, r.kategoriaId) || (!tx.ritmiAuto && r.ritmi === RITMI_MUJOR);
       return { ...r, ritmi: mujore ? RITMI_MUJOR : null };
@@ -907,6 +930,64 @@ function ShtoTransaksionin({
               vlera={tx.vlera}
               onChange={(fusha) => setTx((prev) => ({ ...prev, ...fusha }))}
             />
+
+            {meKarburant && (
+              <Col md={12}>
+                <div className="fcp-karburanti-fusha">
+                  <Row className="g-2">
+                    <Form.Group as={Col} xs={4} controlId="tx-litra">
+                      <Form.Label>Litra</Form.Label>
+                      <Form.Control
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="p.sh. 40"
+                        value={tx.karburantiNga === "cmimi" ? (litratTani ?? "") : tx.karburantiLitra}
+                        onChange={(e) => setTx((prev) => ({ ...prev, karburantiLitra: e.target.value, karburantiNga: "litra" }))}
+                      />
+                    </Form.Group>
+                    <Form.Group as={Col} xs={4} controlId="tx-cmimi-litrit">
+                      <Form.Label>Çmimi / L</Form.Label>
+                      <Form.Control
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="p.sh. 1.45"
+                        value={tx.karburantiNga === "litra" ? (cmimiTani ?? "") : tx.karburantiCmimi}
+                        onChange={(e) => setTx((prev) => ({ ...prev, karburantiCmimi: e.target.value, karburantiNga: "cmimi" }))}
+                      />
+                    </Form.Group>
+                    <Form.Group as={Col} xs={4} controlId="tx-km">
+                      <Form.Label>Km nga mbushja e fundit</Form.Label>
+                      <Form.Control
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="p.sh. 520"
+                        value={tx.karburantiKm}
+                        onChange={(e) => setField("karburantiKm", e.target.value)}
+                      />
+                    </Form.Group>
+                  </Row>
+                  {shifratKarburantit?.konsumi !== null && shifratKarburantit?.konsumi !== undefined ? (
+                    <div className="fcp-karburanti-rezultati">
+                      <strong>{formatNumber(shifratKarburantit.konsumi, 2)} L/100 km</strong>
+                      {shifratKarburantit.kostoPer100 !== null && (
+                        <> · {formatMoney(shifratKarburantit.kostoPer100, tx.monedhaOrigjinale || monedha)} për 100 km</>
+                      )}
+                    </div>
+                  ) : (
+                    shifratKarburantit?.kostoPer100 !== null && shifratKarburantit?.kostoPer100 !== undefined && (
+                      <div className="fcp-karburanti-rezultati">
+                        {formatMoney(shifratKarburantit.kostoPer100, tx.monedhaOrigjinale || monedha)} për 100 km
+                      </div>
+                    )
+                  )}
+                  <Ndihme>
+                    Mbusheni rezervuarin plot dhe kthejeni në zero numëruesin e rrugës (trip). Herën tjetër shkruani
+                    litrat (ose çmimin për litër - litrat dalin vetë nga vlera) dhe kilometrat që tregon numëruesi: aq
+                    litra i ka djegur ajo rrugë. Të gjitha mbushjet dhe shpenzimet e makinës i gjeni te faqja Makina.
+                  </Ndihme>
+                </div>
+              </Col>
+            )}
 
             {tx.lloji === "shpenzim" && (
               <Col md={12}>

@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { cellText, escapeHtml, isMarkup, markup, formatAmount } from "./format";
+import { cellText, escapeHtml, isMarkup, markup, formatAmount, formatNumber } from "./format";
 
 describe("markup", () => {
   it("is recognisable as markup, unlike a plain string that happens to contain tags", () => {
@@ -73,5 +73,14 @@ describe("formatAmount", () => {
     expect(formatAmount(-332.34)).toBe("-332,34");
     expect(formatAmount("12,5")).toBe("12,50");
     expect(formatAmount(1234567.5)).not.toMatch(/[\u00a0\u202f\u2212]/);
+  });
+});
+
+describe("formatNumber", () => {
+  it("presje dhjetore si te paraja, me sa shifra kërkohen", () => {
+    expect(formatNumber(7.5)).toBe("7,5");
+    expect(formatNumber(5.5556, 2)).toBe("5,56");
+    expect(formatNumber(512, 0)).toBe("512");
+    expect(formatNumber("abc")).toBe("0");
   });
 });

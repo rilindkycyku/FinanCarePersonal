@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  emriIPlote, eshteArkivuar, familja, filtroPemen, kategoriaMujore, kategoriTeHapura, kategoriteQeMungojne, kerkoKategorite, mundTeKeteNjePrind, nenkategorite, pemaKategorive, prinderitEMundshem, prindiI, prindiPerRuajtje, rrenjaE,
+  emriIPlote, eshteArkivuar, familja, filtroPemen, kategoriaMujore, ritmiIKategorise, kategoriTeHapura, kategoriteQeMungojne, kerkoKategorite, mundTeKeteNjePrind, nenkategorite, pemaKategorive, prinderitEMundshem, prindiI, prindiPerRuajtje, rrenjaE,
 } from "./kategorite";
 
 const kategori = (id, emri, extra = {}) => ({ id, emri, lloji: "shpenzim", ...extra });
@@ -270,5 +270,32 @@ describe("kategori të arkivuara", () => {
     expect(filtroPemen(pema, "MARK")[0].femijet.map((f) => f.id)).toEqual(["m"]);
     expect(filtroPemen(pema, "  ")).toBe(pema);
     expect(filtroPemen(pema, "zzz")).toEqual([]);
+  });
+});
+
+describe("ritmi i parazgjedhur i kategorive fillestare", () => {
+  const k = (id, extra = {}) => ({ id, emri: id, lloji: "shpenzim", prindi: null, ...extra });
+
+  it("kategoritë që nuk konsumohen përditë janë mujore pa u shkruar", () => {
+    expect(ritmiIKategorise(k("cat_default_qira"))).toBe("mujor");
+    expect(ritmiIKategorise(k("cat_default_fatura"))).toBe("mujor");
+    expect(ritmiIKategorise(k("cat_default_ushqim"))).toBeNull();
+    expect(ritmiIKategorise(k("cat_default_restorant"))).toBeNull();
+    expect(ritmiIKategorise(k("cat_default_transport_parkim", { prindi: "cat_default_transport" }))).toBeNull();
+    expect(ritmiIKategorise(k("cat_default_transport_servis", { prindi: "cat_default_transport" }))).toBe("mujor");
+    expect(ritmiIKategorise(k("cat_xyz"))).toBeNull();
+    expect(ritmiIKategorise(k("cat_default_qira", { lloji: "hyrje" }))).toBeNull();
+  });
+
+  it("përgjigjja e personit fiton: null e shkruar mbetet ditore", () => {
+    expect(ritmiIKategorise(k("cat_default_qira", { ritmiParazgjedhur: null }))).toBeNull();
+    expect(ritmiIKategorise(k("cat_default_ushqim", { ritmiParazgjedhur: "mujor" }))).toBe("mujor");
+  });
+
+  it("nënkategoria e një prindi mujor është mujore", () => {
+    const cats = [k("cat_default_fatura"), k("cat_default_fatura_rryme", { prindi: "cat_default_fatura" })];
+    expect(kategoriaMujore(cats, "cat_default_fatura_rryme")?.id).toBe("cat_default_fatura");
+    const ndryshuar = [k("cat_default_fatura", { ritmiParazgjedhur: null }), cats[1]];
+    expect(kategoriaMujore(ndryshuar, "cat_default_fatura_rryme")).toBeNull();
   });
 });

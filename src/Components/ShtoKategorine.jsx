@@ -6,7 +6,7 @@ import { useDialog } from "../Context/DialogContext";
 import { RITMI_MUJOR, ditoretESotmeTeKategorise } from "../lib/finance";
 import { todayISO } from "../lib/format";
 import { makeId, STORES } from "../lib/db";
-import { mundTeKeteNjePrind, nenkategorite, prinderitEMundshem, prindiPerRuajtje } from "../lib/kategorite";
+import { mundTeKeteNjePrind, nenkategorite, prinderitEMundshem, prindiPerRuajtje, ritmiIKategorise } from "../lib/kategorite";
 import Ndihme from "./Ndihme";
 import { ColorPicker, IconPicker } from "./Pickers";
 import Zgjedhesi from "./Zgjedhesi";
@@ -39,7 +39,7 @@ function ShtoKategorine({ show, onHide, initial, llojiFillestar = "shpenzim", pr
     setError("");
     setCategory(
       initial
-        ? { ...blank(initial.lloji), ...initial, prindi: initial.prindi || "" }
+        ? { ...blank(initial.lloji), ...initial, prindi: initial.prindi || "", ritmiParazgjedhur: ritmiIKategorise(initial) }
         : blank(llojiFillestar, prindiFillestar)
     );
   }, [show, initial, llojiFillestar, prindiFillestar]);
@@ -55,7 +55,7 @@ function ShtoKategorine({ show, onHide, initial, llojiFillestar = "shpenzim", pr
    * here - the place to change it is the parent. */
   const prindiMujor = useMemo(() => {
     const prindi = categories.find((c) => c.id === category.prindi && c.lloji === category.lloji);
-    return prindi?.ritmiParazgjedhur === "mujor" && prindi.id !== category.id ? prindi : null;
+    return ritmiIKategorise(prindi) === "mujor" && prindi.id !== category.id ? prindi : null;
   }, [categories, category.prindi, category.lloji, category.id]);
 
   /** Switching direction re-files the category at the top level: its old parent belongs to the
@@ -91,7 +91,7 @@ function ShtoKategorine({ show, onHide, initial, llojiFillestar = "shpenzim", pr
     const behetMujore =
       category.lloji === "shpenzim" &&
       category.ritmiParazgjedhur === "mujor" &&
-      initial?.ritmiParazgjedhur !== "mujor";
+      ritmiIKategorise(initial) !== "mujor";
     await save(STORES.categories, {
       id,
       emri,

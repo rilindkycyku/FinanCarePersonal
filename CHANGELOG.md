@@ -26,8 +26,33 @@ ngriti versionin.
   **«Përditëso projektin»** e hap skriptin te SQL Editor (një «Run»). Plani falas i Supabase jep 1 GB
   Storage për projekt - me madhësinë e zakonshme prej 100-300 KB për foto, mijëra fatura. Çelësi është
   i fikur derisa ta ndizni, dhe pa të sinkronizimi sillet saktësisht si më parë.
+- **Faqja e re «Makina» - sa djeg dhe sa kushton makina.** Kur shtoni një shpenzim në kategorinë
+  **Karburant**, formulari tani ka tri fusha: **Litra**, **Çmimi / L** dhe **Km nga mbushja e fundit**.
+  Shkruani atë që keni përpara - litrat që tregon pompa, ose çmimin për litër, dhe litrat dalin vetë nga
+  vlera - bashkë me kilometrat e numëruesit të rrugës (trip), dhe formulari tregon menjëherë sa
+  **L/100 km** dhe sa **euro për 100 km** bëri ajo rrugë. Mënyra është ajo e çdo kompjuteri të makinës:
+  mbusheni plot, ktheni numëruesin në zero, dhe herën tjetër litrat që hyjnë janë ato që u dogjën. Faqja
+  **Makina** (te Planifikimi) i mbledh: konsumin mesatar, koston e karburantit për 100 km dhe çmimin
+  mesatar për litër, karburantin gjithsej, dhe **gjithçka tjetër që merr makina** - servis e goma,
+  regjistrim e kontroll teknik, larje, parkim e rrugë, sigurimi i makinës, garazhi - me grafikun muaj
+  pas muaji dhe, kur ka kilometra, sa kushton makina për 100 km me gjithçka. Butoni **«Shpenzim
+  Tjetër»** i shton këto drejtpërdrejt nga faqja, dhe lista **«Shpenzimet e tjera të makinës»** i tregon
+  të gjitha bashkë, me prekje për t'i ndryshuar. Me **«Kategoritë e makinës»** zgjidhni vetë cilat
+  kategori i takojnë makinës, p.sh. një kategori «Makina» që e keni krijuar vetë. Mesataret peshohen me kilometrat, pra një rrugë e gjatë vlen më
+  shumë se një e shkurtër. Mbushjet mbeten transaksione të zakonshme (bilanci, buxhetet dhe limiti ditor
+  i shohin si më parë), sinkronizohen bashkë me to, dhe një mbushje pa litra ose kilometra numërohet te
+  shuma, por jo te konsumi.
 
 ### Ndryshuar
+- **Çdo kategori që nuk konsumohet përditë është mujore që në fillim.** Te 2.39.0 vetëm «Karburant»
+  dhe «Veshje» vinin të shënuara. Tani edhe qiraja, faturat, telefoni e interneti, blerjet shtëpiake,
+  shëndetësia e barnat, higjiena, edukimi, udhëtimet, sporti, dhuratat, kreditë e këstet, fëmijët,
+  kafshët, abonimet, bukuria, riparimet, teknologjia, sigurimet, taksat dhe servisi i makinës e kanë
+  shenjën «Mujor» - edhe në librat ekzistues, jo vetëm në instalimet e reja. Ditore mbeten vetëm ato që
+  harxhohen po atë ditë: ushqimi, kafet e restorantet, transporti publik, taksia e parkimi, argëtimi
+  dhe «Shpenzime të Tjera». Ndryshon vetëm se si nis një shpenzim i ri; transaksionet e regjistruara
+  më parë mbeten siç janë. Një kategori që e keni ruajtur vetë me ose pa shenjën e mban përgjigjen tuaj,
+  dhe çdo kategori mund ta ndryshoni te Kategoritë.
 - **«Fshi kopjen në cloud» fshin edhe fotot** që janë ngarkuar te projekti, jo vetëm rreshtat e
   tabelës - përndryshe do të mbeteshin aty pa i parë asnjë pajisje, duke zënë hapësirë.
 

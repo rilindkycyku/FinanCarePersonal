@@ -12,6 +12,7 @@ const Llogarite = lazy(() => import("./Pages/Llogarite"));
 const Borxhet = lazy(() => import("./Pages/Borxhet"));
 const Grupet = lazy(() => import("./Pages/Grupet"));
 const Udhetimet = lazy(() => import("./Pages/Udhetimet"));
+const Makina = lazy(() => import("./Pages/Makina"));
 const RaportetFaqja = lazy(() => import("./Pages/Raportet"));
 const Vendet = lazy(() => import("./Pages/Vendet"));
 const Ndryshimet = lazy(() => import("./Pages/Ndryshimet"));
@@ -42,6 +43,7 @@ function App() {
         <Route path="/borxhet" element={<Borxhet />} />
         <Route path="/grupet" element={<Grupet />} />
         <Route path="/udhetimet" element={<Udhetimet />} />
+        <Route path="/makina" element={<Makina />} />
         <Route path="/raportet" element={<RaportetFaqja />} />
         <Route path="/vendet" element={<Vendet />} />
         <Route path="/ndryshimet" element={<Ndryshimet />} />

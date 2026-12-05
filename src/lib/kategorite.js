@@ -308,9 +308,60 @@ export function kategoriaMujore(categories, id) {
   const byId = indeksi(categories);
   const kategoria = byId.get(id);
   if (!kategoria || kategoria.lloji !== "shpenzim") return null;
-  if (kategoria.ritmiParazgjedhur === "mujor") return kategoria;
+  if (ritmiIKategorise(kategoria) === "mujor") return kategoria;
   const prindi = prindiVlefshem(byId, kategoria);
-  return prindi?.ritmiParazgjedhur === "mujor" ? prindi : null;
+  return prindi && ritmiIKategorise(prindi) === "mujor" ? prindi : null;
+}
+
+/**
+ * The starter categories whose spending is not consumed day by day - rent, bills, the phone, fuel,
+ * clothes, health, gifts, a card's instalments - and so starts out monthly. What stays daily is what
+ * is eaten, drunk or ridden that same day: food, cafés, a bus or taxi fare, an evening out, and the
+ * catch-all buckets. Within «Transport» only the car's service is monthly; a parking ticket is today's.
+ */
+export const KATEGORITE_MUJORE_PARAZGJEDHUR = new Set([
+  "cat_default_shtepi",
+  "cat_default_qira",
+  "cat_default_fatura",
+  "cat_default_telefon",
+  "cat_default_karburant",
+  "cat_default_transport_servis",
+  "cat_default_transport_regjistrim",
+  "cat_default_transport_larje",
+  "cat_default_shendetesi",
+  "cat_default_veshje",
+  "cat_default_edukim",
+  "cat_default_udhetime",
+  "cat_default_sport",
+  "cat_default_dhurata",
+  "cat_default_kredi",
+  "cat_default_keste",
+  "cat_default_higjiene",
+  "cat_default_barna",
+  "cat_default_femijet",
+  "cat_default_kafshet",
+  "cat_default_abonime",
+  "cat_default_bukuri",
+  "cat_default_riparime",
+  "cat_default_teknologji",
+  "cat_default_sigurime",
+  "cat_default_taksa",
+]);
+
+/**
+ * A category's own rhythm: "mujor" or null.
+ *
+ * Read here rather than written into the rows, because the rows already exist on every device and
+ * in the cloud: rewriting a hundred categories at startup would stamp each one as freshly edited and
+ * let this device's old copy win over a rename made elsewhere. So a starter category nobody has
+ * answered for (`ritmiParazgjedhur` never written - the category form always writes "mujor" or null)
+ * takes its answer from `KATEGORITE_MUJORE_PARAZGJEDHUR`, and the moment the person saves the
+ * category either way, their answer is the one that counts.
+ */
+export function ritmiIKategorise(kategoria) {
+  if (!kategoria || kategoria.lloji !== "shpenzim") return null;
+  if (kategoria.ritmiParazgjedhur !== undefined) return kategoria.ritmiParazgjedhur === "mujor" ? "mujor" : null;
+  return KATEGORITE_MUJORE_PARAZGJEDHUR.has(kategoria.id) ? "mujor" : null;
 }
 
 /**

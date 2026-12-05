@@ -4,7 +4,7 @@ import { Dropdown } from "react-bootstrap";
 import {
   LayoutDashboard, ArrowRightLeft, Wallet, Tags, PiggyBank, Target, Repeat,
   BarChart3, Settings, DatabaseBackup, Sun, Moon, ChevronDown, Menu, X, Receipt,
-  ClipboardList, FileSpreadsheet, BookOpen, CalendarRange, Users, MapPin, Sparkles, Plane, FileText,
+  ClipboardList, FileSpreadsheet, BookOpen, CalendarRange, Users, MapPin, Sparkles, Plane, FileText, Car,
 } from "lucide-react";
 import { useTheme } from "../Context/ThemeContext";
 import ButonPasqyra from "./ButonPasqyra";
@@ -36,6 +36,7 @@ const CATEGORIES = [
       { to: "/qellimet", label: "Qëllimet e Kursimit", icon: Target },
       { to: "/te-perseritura", label: "Pagesat e Përsëritura", icon: Repeat },
       { to: "/udhetimet", label: "Udhëtimet", icon: Plane },
+      { to: "/makina", label: "Makina", icon: Car },
     ],
   },
   {

@@ -2690,3 +2690,28 @@ body.light-mode .card.profile-card.fcp-zona-rrezik:hover {
 .fcp-cat-palos.hapur svg {
   transform: rotate(180deg);
 }
+
+/* ---- Makina ---- */
+.fcp-makina-periudha { max-width: 260px; }
+
+.fcp-makina-shtylla {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.fcp-makina-karburant { background: #f59e0b; min-height: 0; }
+.fcp-makina-tjera { background: #8b5cf6; min-height: 0; }
+
+.fcp-makina-shenja {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.fcp-makina-shenja.karburant { background: #f59e0b; }
+.fcp-makina-shenja.tjera { background: #8b5cf6; }

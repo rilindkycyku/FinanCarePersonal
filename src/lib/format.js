@@ -57,6 +57,13 @@ export function plainAmount(value) {
   return toNumber(value).toFixed(2);
 }
 
+/** A plain number the way the screen groups money - `7,5`, `1.234,56` - for litres, kilometres and
+ * the like. `toLocaleString("sq-AL")` alone is not enough: a browser without Albanian locale data
+ * falls back to English and shows `7.5`, which next to `11,25 €` reads as a different number. */
+export function formatNumber(value, maxDecimals = 2) {
+  return new Intl.NumberFormat(["sq-AL", "de-DE"], { maximumFractionDigits: maxDecimals }).format(toNumber(value));
+}
+
 export function formatPercent(value, decimals = 0) {
   return `${toNumber(value).toFixed(decimals)}%`;
 }

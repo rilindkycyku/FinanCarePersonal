@@ -14,7 +14,7 @@ import { useData } from "../Context/DataContext";
 import { useDialog } from "../Context/DialogContext";
 import { STORES } from "../lib/db";
 import { plainAmount } from "../lib/format";
-import { emriIPlote, filtroPemen, kategoriTeHapura, nenkategorite, pemaKategorive } from "../lib/kategorite";
+import { emriIPlote, filtroPemen, kategoriTeHapura, nenkategorite, pemaKategorive, ritmiIKategorise } from "../lib/kategorite";
 import { getIcon } from "../lib/icons";
 import "./Styles/PremiumTheme.css";
 import "./Styles/DizajniPergjithshem.css";
@@ -183,7 +183,7 @@ function Kategorite() {
           <div className="fcp-cat-name">{c.emri}</div>
           <div className="fcp-cat-sub">
             {arkivuar && <span className="fcp-cat-flamur">Arkivuar</span>}
-            {c.lloji === "shpenzim" && c.ritmiParazgjedhur === "mujor" && <span className="fcp-cat-flamur">Mujor</span>}
+            {ritmiIKategorise(c) === "mujor" && <span className="fcp-cat-flamur">Mujor</span>}
             {c.numri === 0 ? "E papërdorur" : `${c.numri} × · ${money(c.vlera)}`}
           </div>
           {!nen && c.femijet?.length > 0 && (

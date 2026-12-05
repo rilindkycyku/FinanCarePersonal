@@ -804,6 +804,48 @@ export const UDHEZIMET = [
   },
 
   {
+    id: "makina",
+    grupi: "Planifikimi",
+    etiketa: "Makina",
+    titulli: "Makina - sa djeg dhe sa kushton",
+    ikona: "Car",
+    shtegu: "/makina",
+    permbledhje:
+      "Te çdo mbushje karburanti shkruani litrat (ose çmimin për litër) dhe kilometrat që nga mbushja e fundit. " +
+      "Faqja tregon konsumin në L/100 km, sa kushton karburanti për 100 km, dhe gjithçka tjetër që merr makina: " +
+      "servis e goma, parkim, sigurim, garazh.",
+    hapat: [
+      {
+        titulli: "Mbushja e parë",
+        teksti:
+          "Mbusheni rezervuarin plot dhe kthejeni në zero numëruesin e rrugës (trip). Këtë herë mjafton vlera - " +
+          "kilometrat nuk dihen ende.",
+      },
+      {
+        titulli: "Mbushjet e radhës",
+        teksti:
+          "Shtypni «Mbushje e Re» (ose shtoni një shpenzim në kategorinë Karburant). Shkruani litrat që tregon pompa, " +
+          "ose çmimin për litër - litrat dalin vetë nga vlera - dhe kilometrat e numëruesit. Formulari tregon menjëherë " +
+          "sa L/100 km dhe sa euro për 100 km bëri ajo rrugë. Pastaj ktheni numëruesin sërish në zero.",
+      },
+      {
+        titulli: "Leximi i shifrave",
+        teksti:
+          "Mesataret peshohen me kilometrat: një rrugë e gjatë vlen më shumë se një e shkurtër. «Makina gjithsej» " +
+          "mbledh karburantin bashkë me servisin, parkimin, sigurimin e makinës dhe garazhin, dhe kur ka kilometra " +
+          "tregon edhe sa kushton makina për 100 km me gjithçka.",
+      },
+    ],
+    keshilla: [
+      "«Shpenzim Tjetër» shton servisin, gomat, regjistrimin, larjen, parkimin ose sigurimin; ato dalin te lista «Shpenzimet e tjera të makinës». Me «Kategoritë e makinës» zgjidhni cilat kategori i takojnë makinës - p.sh. një kategori «Makina» që e keni krijuar vetë.",
+      "Mbushjet janë transaksione të zakonshme: hyjnë në bilanc, buxhete dhe limitin ditor si çdo shpenzim tjetër. Fshirja e tyre te Transaksionet i heq edhe nga kjo faqe.",
+      "Një mbushje pa litra ose pa kilometra numërohet te shuma, por jo te konsumi.",
+      "Karburanti është shpenzim mujor: ndahet mbi ditët e mbetura të muajit, jo mbi ditën e sotme.",
+    ],
+    shihEdhe: ["transaksionet", "kategorite", "buxhetet"],
+  },
+
+  {
     id: "statistikat",
     grupi: "Më shumë",
     etiketa: "Statistikat",
