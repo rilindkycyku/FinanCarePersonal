@@ -9,23 +9,9 @@ e fundit kur rregullohet diçka, dhe e para vetëm kur ndryshon vetë forma e pr
 herë, te `2.0.0`, kur të dhënat mësuan të dalin nga shfletuesi. Datat janë ato të commit-it që e
 ngriti versionin.
 
-## [2.40.0] - 2026-12-04
+## [2.41.0] - 2026-12-05
 
 ### Shtuar
-- **Fotot e faturave mund të sinkronizohen.** Deri tani sinkronizimi çonte librin e llogarive, por
-  fotot rrinin te pajisja ku u bënë: fatura e fotografuar me telefon nuk shihej kurrë në kompjuter,
-  përveçse me arkivin ZIP. Tani te faqja **Sinkronizimi** ka një çelës të ri, **«Sinkronizo edhe fotot
-  e faturave»**. Kur e ndizni, fotot ngarkohen te **Storage** i projektit tuaj Supabase - në një
-  bucket privat me emrin e aplikacionit, `financare-faturat`, ku secili përdorues sheh vetëm dosjen e
-  vet - dhe shkarkohen vetë në pajisjet e tjera, me miniaturën e krijuar atje. Çelësi vlen për të gjitha
-  pajisjet njëherësh, sepse ruhet te profili. Një foto e fshirë në një pajisje fshihet edhe në të tjerat
-  dhe te projekti; një foto e ngjeshur me «Ngjesh fotot ekzistuese» ngarkohet sërish me madhësinë e re.
-  Fotot e shumta lëvizin me radhë, nga 30 njëherësh, pra ngarkimi i parë i një viti faturash bëhet në
-  sfond pa e mbajtur peng sinkronizimin e transaksioneve; një foto që ende s'ka ardhur shkarkohet
-  menjëherë kur e hapni. Kërkon **versionin 3 të skemës** së projektit: faqja e thotë vetë dhe butoni
-  **«Përditëso projektin»** e hap skriptin te SQL Editor (një «Run»). Plani falas i Supabase jep 1 GB
-  Storage për projekt - me madhësinë e zakonshme prej 100-300 KB për foto, mijëra fatura. Çelësi është
-  i fikur derisa ta ndizni, dhe pa të sinkronizimi sillet saktësisht si më parë.
 - **Faqja e re «Makina» - sa djeg dhe sa kushton makina.** Kur shtoni një shpenzim në kategorinë
   **Karburant**, formulari tani ka tri fusha: **Litra**, **Çmimi / L** dhe **Km nga mbushja e fundit**.
   Shkruani atë që keni përpara - litrat që tregon pompa, ose çmimin për litër, dhe litrat dalin vetë nga
@@ -53,6 +39,26 @@ ngriti versionin.
   dhe «Shpenzime të Tjera». Ndryshon vetëm se si nis një shpenzim i ri; transaksionet e regjistruara
   më parë mbeten siç janë. Një kategori që e keni ruajtur vetë me ose pa shenjën e mban përgjigjen tuaj,
   dhe çdo kategori mund ta ndryshoni te Kategoritë.
+
+## [2.40.0] - 2026-12-04
+
+### Shtuar
+- **Fotot e faturave mund të sinkronizohen.** Deri tani sinkronizimi çonte librin e llogarive, por
+  fotot rrinin te pajisja ku u bënë: fatura e fotografuar me telefon nuk shihej kurrë në kompjuter,
+  përveçse me arkivin ZIP. Tani te faqja **Sinkronizimi** ka një çelës të ri, **«Sinkronizo edhe fotot
+  e faturave»**. Kur e ndizni, fotot ngarkohen te **Storage** i projektit tuaj Supabase - në një
+  bucket privat me emrin e aplikacionit, `financare-faturat`, ku secili përdorues sheh vetëm dosjen e
+  vet - dhe shkarkohen vetë në pajisjet e tjera, me miniaturën e krijuar atje. Çelësi vlen për të gjitha
+  pajisjet njëherësh, sepse ruhet te profili. Një foto e fshirë në një pajisje fshihet edhe në të tjerat
+  dhe te projekti; një foto e ngjeshur me «Ngjesh fotot ekzistuese» ngarkohet sërish me madhësinë e re.
+  Fotot e shumta lëvizin me radhë, nga 30 njëherësh, pra ngarkimi i parë i një viti faturash bëhet në
+  sfond pa e mbajtur peng sinkronizimin e transaksioneve; një foto që ende s'ka ardhur shkarkohet
+  menjëherë kur e hapni. Kërkon **versionin 3 të skemës** së projektit: faqja e thotë vetë dhe butoni
+  **«Përditëso projektin»** e hap skriptin te SQL Editor (një «Run»). Plani falas i Supabase jep 1 GB
+  Storage për projekt - me madhësinë e zakonshme prej 100-300 KB për foto, mijëra fatura. Çelësi është
+  i fikur derisa ta ndizni, dhe pa të sinkronizimi sillet saktësisht si më parë.
+
+### Ndryshuar
 - **«Fshi kopjen në cloud» fshin edhe fotot** që janë ngarkuar te projekti, jo vetëm rreshtat e
   tabelës - përndryshe do të mbeteshin aty pa i parë asnjë pajisje, duke zënë hapësirë.
 
