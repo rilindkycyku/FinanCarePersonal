@@ -9,6 +9,36 @@ e fundit kur rregullohet diçka, dhe e para vetëm kur ndryshon vetë forma e pr
 herë, te `2.0.0`, kur të dhënat mësuan të dalin nga shfletuesi. Datat janë ato të commit-it që e
 ngriti versionin.
 
+## [2.42.0] - 2026-12-07
+
+### Shtuar
+- **Servisi i vogël dhe i madh.** Butoni **«Servis»** te faqja Makina hap një shpenzim te «Servis & Gomat» ku
+  shënoni a ishte servisi i vogël (vaji i motorit, filtrat) apo i madh (kaishi i motorit), dhe kilometrazhën.
+  Paneli i ri **«Servisi»** tregon kilometrazhën e tanishme, servisin e fundit, të radhësin dhe sa km mbeten -
+  i verdhë nën 1000 km, i kuq kur ka kaluar. Parazgjedhur i vogli çdo 13 000 km dhe i madhi çdo 80 000 km;
+  te **«Cilësimet»** i ndryshoni, dhe aty shkruani edhe kilometrazhën dhe servisin e fundit që e keni bërë
+  para aplikacionit. Kilometrazha ecën vetë me kilometrat që shkruani te mbushjet, dhe te mbushja mund ta
+  shkruani edhe saktë nga sahati (fusha opsionale «Kilometrazha»).
+- **Disa makina.** Me **«Makinat»** shtoni dy-tri makina dhe u vini emrin. Te mbushja, servisi dhe shpenzimet
+  e tjera të makinës zgjidhni cilës i takojnë, dhe faqja Makina i tregon veç e veç; secila ka servisin dhe
+  kilometrazhën e vet. Shpenzimet e deritanishme i takojnë makinës së parë.
+- **Veprimet e shpejta sipas jush.** Me **«Ndrysho»** zgjidhni cilat pllaka dalin në ballinë dhe me çfarë
+  radhe. Tani dalin të grupuara si menyja (Financat, Planifikimi, Më Shumë), mund të shtoni edhe Grupet,
+  Raportet, Vitin dhe Vendet, dhe pllakat tregojnë një shifër të vogël: transaksionet e muajit, bilancin,
+  borxhin për t'u paguar, buxhetet mbi kufi, pagesat që duhen bërë, servisin e radhës. Në telefon dalin
+  katër në rresht. **Makina** është tani edhe te veprimet e shpejta.
+
+### Ndryshuar
+- **Kilometrat e mbushjes i takojnë mbushjes së kaluar.** Kur e ktheni trip-in në zero sa herë që mbushni,
+  kilometrat që shkruani te mbushja e radhës janë rruga që bëri mbushja e kaluar - edhe kur ishte vetëm
+  20 €. Tani konsumi i llogaritet asaj, jo mbushjes së re: më parë 51 L pas 185 km dilnin 27,8 L/100 km.
+  Formulari tregon cilës mbushje i takojnë kilometrat. Një mbushje e shkruar vetëm me para merr euro për
+  100 km; litrat për 100 km dalin kur i keni shkruar litrat ose çmimin. Kush mbush gjithmonë plot zgjedh
+  «Plot-plot» te Cilësimet e faqes Makina.
+
+### Rregulluar
+- «Kategoritë e makinës» i fshinte cilësimet e tjera të profilit (emrin, monedhën...) kur ruhej.
+
 ## [2.41.0] - 2026-12-05
 
 ### Shtuar

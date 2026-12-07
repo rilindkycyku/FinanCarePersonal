@@ -12,7 +12,7 @@ import FaturaFusha from "./Faturat/FaturaFusha";
 import VendndodhjaFusha from "./VendndodhjaFusha";
 import Ndihme from "./Ndihme";
 import { makeId, sinkronizoFaturat, STORES } from "../lib/db";
-import { currencySymbol, formatMoney, formatNumber, toNumber, todayISO } from "../lib/format";
+import { currencySymbol, formatDate, formatMoney, formatNumber, toNumber, todayISO } from "../lib/format";
 import { etiketatE, pastroEtiketat, perdorimiEtiketave } from "../lib/etiketat";
 import {
   RITMI_MUJOR, convertedAmount, currencyFields, dailyLimit, goalProgress, ndajFaturen, pjesetENdarjes,
@@ -24,7 +24,10 @@ import { emriIPlote, kategoriTeHapura, kategoriaMujore } from "../lib/kategorite
 import { pastroVendndodhjen } from "../lib/vendndodhjet";
 import { aplikoUdhetimin, udhetimiPerFormular } from "../lib/udhetimet";
 import { debtTypeMeta } from "../lib/options";
-import { cmimiILitrit, eshteKarburant, litratNgaCmimi, pastroKarburantin, shifratEMbushjes } from "../lib/makina";
+import {
+  cmimiILitrit, eshteIMakines, eshteKarburant, eshteServis, listaEMakinave, LLOJET_E_SERVISIT, litratNgaCmimi,
+  metodaKonsumit, parashikimiIMbushjes, pastroKarburantin, pastroServisin, profiliIMakines, transaksionetEMakines,
+} from "../lib/makina";
 import { VEPRIMET_E_BORXHIT, kategoriaPerVeprimin, perditesoLidhjen, regjistroNeBorxh, sugjeroBorxhet, veprimiIBorxhit } from "../lib/huat";
 import "./ModalForms.css";
 
@@ -61,6 +64,14 @@ const blank = (lloji = "shpenzim") => ({
   karburantiCmimi: "",
   karburantiKm: "",
   karburantiNga: "litra",
+  // The odometer typed at a fill (optional) - what moves the service reminder on (makina.js).
+  karburantiOdometri: "",
+  // A service expense: which service it was and the odometer at the time (makina.js).
+  servisiVogel: false,
+  servisiMadh: false,
+  servisiKm: "",
+  // Which car a car expense belongs to, when there is more than one (makina.js); "" = the first.
+  makinaId: "",
 });
 
 /** The form's "hua / borxh me dikë" section, closed - see huat.js. */
@@ -166,6 +177,11 @@ function ShtoTransaksionin({
         karburantiCmimi: "",
         karburantiKm: initial.karburanti?.km ? String(initial.karburanti.km) : "",
         karburantiNga: "litra",
+        karburantiOdometri: initial.karburanti?.odometri ? String(initial.karburanti.odometri) : "",
+        servisiVogel: initial.servisi?.vogel === true,
+        servisiMadh: initial.servisi?.madh === true,
+        servisiKm: initial.servisi?.km ? String(initial.servisi.km) : "",
+        makinaId: initial.makinaId || "",
         ritmiPrekur: false,
         ritmiAuto: null,
       });
@@ -345,7 +361,20 @@ function ShtoTransaksionin({
   const vleraNumer = toNumber(tx.vlera);
   const litratTani = tx.karburantiNga === "cmimi" ? litratNgaCmimi(vleraNumer, tx.karburantiCmimi) : tx.karburantiLitra;
   const cmimiTani = tx.karburantiNga === "litra" ? cmimiILitrit(vleraNumer, tx.karburantiLitra) : tx.karburantiCmimi;
-  const shifratKarburantit = meKarburant ? shifratEMbushjes(vleraNumer, { litra: litratTani, km: tx.karburantiKm }) : null;
+  // Under "paraprake" the km typed now are the road the previous fill covered, so the figures shown
+  // are that fill's (makina.js) - the bug this fixes showed 51 L / 185 km as 27,8 L/100 km.
+  // Several cars: the expense's car, and the preview reads only that car's fills with its settings.
+  const makinat = listaEMakinave(profile);
+  const meMakine = tx.lloji === "shpenzim" && eshteIMakines(categories, tx.kategoriaId, profile);
+  const makinaTani = makinat.find((m) => m.id === tx.makinaId) || makinat[0];
+  const profiliMakines = profiliIMakines(profile, makinaTani);
+  const shifratKarburantit = meKarburant
+    ? parashikimiIMbushjes(transaksionetEMakines(transactions, categories, profile, makinaTani.id), categories, profiliMakines, {
+        id: tx.id, data: tx.data, krijuar: tx.krijuar, vlera: vleraNumer, litra: litratTani, km: tx.karburantiKm,
+      })
+    : null;
+  const kmTeParaprakja = metodaKonsumit(profiliMakines) === "paraprake";
+  const meServis = tx.lloji === "shpenzim" && eshteServis(categories, tx.kategoriaId, profile);
 
   const veprimiBorxhit = isTransfer ? null : veprimiIBorxhit(tx.lloji, lidhja.veprimi);
   // A note picked for one direction stops counting once the type or the action points the other way.
@@ -538,7 +567,11 @@ function ShtoTransaksionin({
       vendndodhja: pastroVendndodhjen(tx.vendndodhja),
       // Litres and trip kilometres of a refuel; nothing on any other expense, and nothing when both
       // were left empty - the amount alone is still a perfectly good fuel expense.
-      karburanti: meKarburant ? pastroKarburantin({ litra: litratTani, km: tx.karburantiKm }) : null,
+      karburanti: meKarburant ? pastroKarburantin({ litra: litratTani, km: tx.karburantiKm, odometri: tx.karburantiOdometri }) : null,
+      // Which service it was and the odometer - only on a service expense, nothing when left empty.
+      servisi: meServis ? pastroServisin({ vogel: tx.servisiVogel, madh: tx.servisiMadh, km: tx.servisiKm }) : null,
+      // The car, only on a car's expense; with one car nothing is written unless it was already there.
+      makinaId: meMakine ? (makinat.length > 1 ? makinaTani.id : tx.makinaId || null) : null,
       // Carried through like the debt link above, so editing a bill's transaction from here keeps
       // it attached to its shared-expense group.
       grupiId: tx.grupiId || null,
@@ -564,6 +597,8 @@ function ShtoTransaksionin({
       // The litres and kilometres describe the fill, so they stay on the top row only: a coffee
       // split off the same receipt did not burn any fuel, and a second copy would count it twice.
       if (i > 0 && r.karburanti) r = { ...r, karburanti: null };
+      if (i > 0 && r.servisi) r = { ...r, servisi: null };
+      if (i > 0 && r.makinaId && !eshteIMakines(categories, r.kategoriaId, profile)) r = { ...r, makinaId: null };
       if (i === 0 || tx.ritmiPrekur || tx.lloji !== "shpenzim") return r;
       const mujore = kategoriaMujore(categories, r.kategoriaId) || (!tx.ritmiAuto && r.ritmi === RITMI_MUJOR);
       return { ...r, ritmi: mujore ? RITMI_MUJOR : null };
@@ -931,6 +966,19 @@ function ShtoTransaksionin({
               onChange={(fusha) => setTx((prev) => ({ ...prev, ...fusha }))}
             />
 
+            {meMakine && makinat.length > 1 && (
+              <Form.Group as={Col} md={12} controlId="tx-makina">
+                <Form.Label>Makina</Form.Label>
+                <Zgjedhesi
+                  id="tx-makina"
+                  value={makinaTani.id}
+                  onChange={(v) => setField("makinaId", v)}
+                  opsionet={makinat.map((m) => ({ value: m.id, label: m.emri || "Makina" }))}
+                  titulli="Zgjidh makinën"
+                />
+              </Form.Group>
+            )}
+
             {meKarburant && (
               <Col md={12}>
                 <div className="fcp-karburanti-fusha">
@@ -966,24 +1014,90 @@ function ShtoTransaksionin({
                       />
                     </Form.Group>
                   </Row>
+                  <Form.Group controlId="tx-odometri" className="mt-2">
+                    <Form.Label>Kilometrazha (opsionale)</Form.Label>
+                    <Form.Control
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="km në sahat, p.sh. 276997"
+                      value={tx.karburantiOdometri}
+                      onChange={(e) => setField("karburantiOdometri", e.target.value)}
+                    />
+                  </Form.Group>
+                  {kmTeParaprakja && shifratKarburantit?.km && shifratKarburantit.mbushja && (
+                    <div className="fcp-row-sub mt-2">
+                      {formatNumber(Number(shifratKarburantit.km), 1)} km i takojnë mbushjes së {formatDate(shifratKarburantit.mbushja.data)} (
+                      {formatMoney(shifratKarburantit.mbushja.vlera, monedha)}
+                      {shifratKarburantit.litra !== null && (
+                        <> · {formatNumber(shifratKarburantit.litra, 2)} L</>
+                      )}
+                      ):
+                    </div>
+                  )}
+                  {kmTeParaprakja && shifratKarburantit?.km && !shifratKarburantit.mbushja && (
+                    <div className="fcp-row-sub mt-2">
+                      S'ka mbushje para kësaj - kilometrat ruhen, por konsumi s'ka me çka të llogaritet.
+                    </div>
+                  )}
                   {shifratKarburantit?.konsumi !== null && shifratKarburantit?.konsumi !== undefined ? (
                     <div className="fcp-karburanti-rezultati">
                       <strong>{formatNumber(shifratKarburantit.konsumi, 2)} L/100 km</strong>
                       {shifratKarburantit.kostoPer100 !== null && (
-                        <> · {formatMoney(shifratKarburantit.kostoPer100, tx.monedhaOrigjinale || monedha)} për 100 km</>
+                        <> · {formatMoney(shifratKarburantit.kostoPer100, kmTeParaprakja ? monedha : tx.monedhaOrigjinale || monedha)} për 100 km</>
                       )}
                     </div>
                   ) : (
                     shifratKarburantit?.kostoPer100 !== null && shifratKarburantit?.kostoPer100 !== undefined && (
                       <div className="fcp-karburanti-rezultati">
-                        {formatMoney(shifratKarburantit.kostoPer100, tx.monedhaOrigjinale || monedha)} për 100 km
+                        {formatMoney(shifratKarburantit.kostoPer100, kmTeParaprakja ? monedha : tx.monedhaOrigjinale || monedha)} për 100 km
                       </div>
                     )
                   )}
+                  {kmTeParaprakja ? (
+                    <Ndihme>
+                      Sa herë që mbushni, kthejeni në zero numëruesin e rrugës (trip). Te mbushja e radhës shkruani
+                      kilometrat që tregon: ajo është rruga që bëri mbushja e kaluar, prandaj konsumi i llogaritet asaj
+                      - me litrat e saj L/100 km, me paratë €/100 km (edhe kur ishte vetëm 20 €). Mënyrën e ndërroni te faqja Makina › Cilësimet.
+                    </Ndihme>
+                  ) : (
+                    <Ndihme>
+                      Mbusheni rezervuarin plot dhe kthejeni në zero numëruesin e rrugës (trip). Herën tjetër shkruani
+                      litrat (ose çmimin për litër - litrat dalin vetë nga vlera) dhe kilometrat që tregon numëruesi: aq
+                      litra i ka djegur ajo rrugë. Të gjitha mbushjet dhe shpenzimet e makinës i gjeni te faqja Makina.
+                    </Ndihme>
+                  )}
+                </div>
+              </Col>
+            )}
+
+            {meServis && (
+              <Col md={12}>
+                <div className="fcp-karburanti-fusha">
+                  {LLOJET_E_SERVISIT.map((l) => {
+                    const fusha = l.id === "vogel" ? "servisiVogel" : "servisiMadh";
+                    return (
+                      <Form.Check
+                        key={l.id}
+                        type="checkbox"
+                        id={`tx-servisi-${l.id}`}
+                        label={`${l.emri} (${l.pershkrimi})`}
+                        checked={tx[fusha]}
+                        onChange={(e) => setField(fusha, e.target.checked)}
+                      />
+                    );
+                  })}
+                  <Form.Group controlId="tx-servisi-km" className="mt-2">
+                    <Form.Label>Kilometrazha</Form.Label>
+                    <Form.Control
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="km në sahat, p.sh. 276997"
+                      value={tx.servisiKm}
+                      onChange={(e) => setField("servisiKm", e.target.value)}
+                    />
+                  </Form.Group>
                   <Ndihme>
-                    Mbusheni rezervuarin plot dhe kthejeni në zero numëruesin e rrugës (trip). Herën tjetër shkruani
-                    litrat (ose çmimin për litër - litrat dalin vetë nga vlera) dhe kilometrat që tregon numëruesi: aq
-                    litra i ka djegur ajo rrugë. Të gjitha mbushjet dhe shpenzimet e makinës i gjeni te faqja Makina.
+                    Me kilometrazhën dhe llojin e servisit, faqja Makina tregon kur është servisi i radhës.
                   </Ndihme>
                 </div>
               </Col>

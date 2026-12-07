@@ -308,28 +308,81 @@
   }
 }
 
-/* Three to a row, the icon over the name, like an app drawer: fourteen shortcuts in two columns were
-   seven rows - most of a screen - at the very end of the page. */
+/* Quick actions under the menu's headings, each tile with an optional one-line figure. */
+.quick-actions-group { margin-top: 0.9rem; }
+
+.quick-actions-group-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sp-text-muted, #94a3b8);
+  margin-bottom: 0.45rem;
+}
+
+.quick-actions-group .quick-actions-grid { margin-bottom: 0; }
+
+.quick-action-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.quick-action-shifra {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--sp-text-muted, #94a3b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-action-shifra.neg { color: var(--sp-red-text, #f87171); }
+.quick-action-shifra.warn { color: var(--sp-amber, #fbbf24); }
+
+/* Four to a row, the icon over the name, like an app drawer: three to a row with big tiles still
+   took most of a screen, and the headings now carry what the tile sizes used to separate. */
 @media (max-width: 480px) {
   .quick-actions-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.45rem;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.35rem;
   }
 
   .quick-action-card {
     flex-direction: column;
     justify-content: flex-start;
     text-align: center;
-    gap: 0.35rem;
-    padding: 0.6rem 0.3rem 0.55rem;
+    gap: 0.25rem;
+    padding: 0.45rem 0.2rem 0.4rem;
+    border-radius: 10px;
     box-shadow: none;
   }
 
+  .quick-action-card .icon-wrapper {
+    width: 28px;
+    height: 28px;
+  }
+
+  .quick-action-card .icon-wrapper svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .quick-action-text { align-items: center; width: 100%; }
+
   .quick-action-card span {
-    font-size: 0.66rem !important;
+    font-size: 0.6rem !important;
     line-height: 1.15;
     overflow-wrap: anywhere;
   }
+
+  .quick-action-shifra {
+    font-size: 0.56rem;
+    max-width: 100%;
+  }
+
+  .quick-actions-group { margin-top: 0.7rem; }
+  .quick-actions-group-title { font-size: 0.62rem; margin-bottom: 0.3rem; }
 }
 
 /* Categorized Shortcuts Title & Bullets */

@@ -818,15 +818,17 @@ export const UDHEZIMET = [
       {
         titulli: "Mbushja e parë",
         teksti:
-          "Mbusheni rezervuarin plot dhe kthejeni në zero numëruesin e rrugës (trip). Këtë herë mjafton vlera - " +
-          "kilometrat nuk dihen ende.",
+          "Kthejeni në zero numëruesin e rrugës (trip) sa herë që mbushni - plot apo vetëm 20 €. Këtë herë mjafton " +
+          "vlera - kilometrat nuk dihen ende.",
       },
       {
         titulli: "Mbushjet e radhës",
         teksti:
           "Shtypni «Mbushje e Re» (ose shtoni një shpenzim në kategorinë Karburant). Shkruani litrat që tregon pompa, " +
-          "ose çmimin për litër - litrat dalin vetë nga vlera - dhe kilometrat e numëruesit. Formulari tregon menjëherë " +
-          "sa L/100 km dhe sa euro për 100 km bëri ajo rrugë. Pastaj ktheni numëruesin sërish në zero.",
+          "ose çmimin për litër - litrat dalin vetë nga vlera - dhe kilometrat e numëruesit. Ato kilometra janë rruga " +
+          "që bëri mbushja e kaluar, prandaj formulari tregon sa euro për 100 km bëri ajo, dhe sa L/100 km kur i keni " +
+          "shkruar litrat e saj (një mbushje vetëm me para s'merr L/100 km - çmimi ndryshon, p.sh. jashtë vendit). Pastaj ktheni numëruesin " +
+          "sërish në zero. Kush mbush gjithmonë plot, zgjedh «Plot-plot» te Cilësimet e faqes.",
       },
       {
         titulli: "Leximi i shifrave",
@@ -837,6 +839,8 @@ export const UDHEZIMET = [
       },
     ],
     keshilla: [
+      "Disa makina: me «Makinat» shtoni makinat (p.sh. Caddy, Golf). Pastaj te mbushja, servisi dhe shpenzimet e tjera të makinës zgjidhni cilës i takojnë, dhe faqja i tregon veç e veç me zgjedhësin «Makina» sipër. Secila ka cilësimet e veta (servisi, kilometrazha); shpenzimet e vjetra i takojnë makinës së parë.",
+      "Servisi: «Servis» hap një shpenzim te «Servis & Gomat» ku shënoni a ishte servisi i vogël (vaji, filtrat) apo i madh (kaishi i motorit) dhe kilometrazhën. Paneli «Servisi» tregon sa km mbeten deri te i radhësi - parazgjedhur çdo 13 000 km i vogli dhe çdo 80 000 km i madhi, të ndryshueshme te «Cilësimet», ku shkruani edhe kilometrazhën dhe servisin e fundit para aplikacionit.",
       "«Shpenzim Tjetër» shton servisin, gomat, regjistrimin, larjen, parkimin ose sigurimin; ato dalin te lista «Shpenzimet e tjera të makinës». Me «Kategoritë e makinës» zgjidhni cilat kategori i takojnë makinës - p.sh. një kategori «Makina» që e keni krijuar vetë.",
       "Mbushjet janë transaksione të zakonshme: hyjnë në bilanc, buxhete dhe limitin ditor si çdo shpenzim tjetër. Fshirja e tyre te Transaksionet i heq edhe nga kjo faqe.",
       "Një mbushje pa litra ose pa kilometra numërohet te shuma, por jo te konsumi.",

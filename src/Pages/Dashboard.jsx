@@ -5,9 +5,11 @@ import {
   LayoutDashboard, Wallet, TrendingUp, TrendingDown, PiggyBank, Percent, PlusCircle,
   ArrowRightLeft, Tags, Target, Repeat, BarChart3, Settings, DatabaseBackup, CalendarClock,
   Receipt, ClipboardList, LineChart, TriangleAlert, FileSpreadsheet, Paperclip, BookOpen,
-  ChevronRight, Plane, ReceiptText,
+  ChevronRight, Plane, ReceiptText, Car,
 } from "lucide-react";
 import NavBar from "../Components/NavBar";
+import VeprimetShpejta from "../Components/VeprimetShpejta";
+import { listaEMakinave, servisetEMakinave } from "../lib/makina";
 import PageTitle from "../Components/PageTitle";
 import InstaloAplikacionin from "../Components/InstaloAplikacionin";
 import PageLoading from "../Components/PageLoading";
@@ -30,35 +32,18 @@ import {
   filterByRange, forecast, goalProgress, monthBounds, overduePlans, planTotals, plansForMonth,
   sortByDateDesc, totalBalance, totalsByCategory, upcomingRecurring,
 } from "../lib/finance";
-import { formatDate, formatMoney, formatPercent, monthKey, monthLabel, todayISO } from "../lib/format";
+import { formatDate, formatMoney, formatNumber, formatPercent, monthKey, monthLabel, todayISO } from "../lib/format";
 import { accountTypeMeta, debtTypeMeta, planPriorityMeta, DAYS_LONG, MONTHS_LONG } from "../lib/options";
 import "./Styles/PremiumTheme.css";
 import "./Styles/DizajniPergjithshem.css";
 import "./Styles/Dashboard.css";
 import "./Styles/Personal.css";
 
-const QUICK_ACTIONS = [
-  { to: "/transaksionet", label: "Transaksionet", icon: ArrowRightLeft },
-  { to: "/llogarite", label: "Llogaritë", icon: Wallet },
-  { to: "/borxhet", label: "Borxhet & Kartelat", icon: Receipt },
-  { to: "/kategorite", label: "Kategoritë", icon: Tags },
-  { to: "/planifikuara", label: "Shpenzimet e Planifikuara", icon: ClipboardList },
-  { to: "/buxhetet", label: "Buxhetet", icon: PiggyBank },
-  { to: "/qellimet", label: "Qëllimet e Kursimit", icon: Target },
-  { to: "/te-perseritura", label: "Pagesat e Përsëritura", icon: Repeat },
-  { to: "/udhetimet", label: "Udhëtimet", icon: Plane },
-  { to: "/statistikat", label: "Statistikat", icon: BarChart3 },
-  { to: "/cilesimet", label: "Cilësimet", icon: Settings },
-  { to: "/te-dhena", label: "Të dhënat & Sinkronizimi", icon: DatabaseBackup },
-  { to: "/importo-csv", label: "Importo nga CSV", icon: FileSpreadsheet },
-  // Fundi i rrjetës, sepse kjo është faqja ku dikush që sapo e hapi aplikacionin kërkon ku të nisë.
-  { to: "/udhezuesi", label: "Udhëzuesi", icon: BookOpen },
-];
 
 function Dashboard() {
   const { profile, accounts, categories, transactions, budgets, goals, recurring, borxhet, planet, faturat, loading,
     error,
-    money, signedMoney, njeLlogari, llogariaKryesore, sipasPeriudhes } = useData();
+    money, signedMoney, njeLlogari, llogariaKryesore, sipasPeriudhes, saveProfile } = useData();
   const [showTx, setShowTx] = useState(false);
   // The expense a scanned coupon opens the form with; null for a plain «Transaksion i Ri».
   const [txFillestar, setTxFillestar] = useState(null);
@@ -101,6 +86,40 @@ function Dashboard() {
       planetTeMbartura: overduePlans(planet, muajiKey).length,
     };
   }, [accounts, categories, transactions, budgets, goals, recurring, borxhet, planet, muajiKey, today, sipasPeriudhes]);
+
+  /**
+   * One small figure per tile, only where there is something to say - an empty line is better than
+   * «0». From the same finance.js / makina.js functions as the pages, so the tile never disagrees
+   * with the page it opens.
+   */
+  const shifratEVeprimeve = useMemo(() => {
+    const sh = {};
+    const nrMuaji = filterByRange(transactions, monthBounds().start, monthBounds().end, { sipasPeriudhes }).length;
+    if (nrMuaji > 0) sh.transaksionet = { teksti: `${nrMuaji} këtë muaj` };
+    if (accounts.length > 0) sh.llogarite = { teksti: money(stats.bilanci), toni: stats.bilanci < 0 ? "neg" : "" };
+    const borxh = stats.borxhetTotal?.detyrimet?.mbetur || 0;
+    if (borxh > 0) sh.borxhet = { teksti: `${money(borxh)} për të paguar`, toni: "neg" };
+    const buxhetet = budgetProgress(budgets, categories, transactions, muajiKey);
+    const mbiKufi = buxhetet.filter((b) => b.mbetur < 0).length;
+    if (mbiKufi > 0) sh.buxhetet = { teksti: `${mbiKufi} mbi kufi`, toni: "neg" };
+    else if (buxhetet.length > 0) sh.buxhetet = { teksti: `${buxhetet.length} brenda kufirit` };
+    const qellimet = goals.map((g) => goalProgress(g, transactions)).filter((g) => !g.perfunduar && !g.arkivuar);
+    if (qellimet.length > 0) sh.qellimet = { teksti: `${qellimet.length} në vazhdim` };
+    if (stats.dueTani.length > 0) sh["te-perseritura"] = { teksti: `${stats.dueTani.length} për t'u paguar`, toni: "warn" };
+    else if (stats.neVijim.length > 0) sh["te-perseritura"] = { teksti: `${stats.neVijim.length} në 14 ditët` };
+    if (stats.planetTotal?.mbetur > 0) sh.planifikuara = { teksti: `${money(stats.planetTotal.mbetur)} këtë muaj` };
+    // The service due soonest - the one thing on the car worth seeing from the home screen.
+    // Across every car; with more than one, the tile names the car the soonest service is for.
+    const servisi = servisetEMakinave(transactions, categories, profile)[0];
+    if (servisi) {
+      const kush = listaEMakinave(profile).length > 1 ? `${servisi.makina.emri}: ` : "servisi ";
+      sh.makina =
+        servisi.mbeten > 0
+          ? { teksti: `${kush}edhe ${formatNumber(servisi.mbeten, 0)} km`, toni: servisi.mbeten <= 1000 ? "warn" : "" }
+          : { teksti: `${kush}kaloi ${formatNumber(-servisi.mbeten, 0)} km`, toni: "neg" };
+    }
+    return sh;
+  }, [stats, accounts, budgets, categories, transactions, goals, profile, muajiKey, money, sipasPeriudhes]);
 
   const pershendetja = profile.emri || "përdorues";
   // Both are optional targets set in Cilësimet; when unset the KPIs fall back to plain figures.
@@ -659,25 +678,11 @@ function Dashboard() {
             )}
           </Row>
 
-          <section className="my-4">
-            <h2 className="fcp-section-title">
-              <LayoutDashboard size={20} className="text-primary" />
-              Veprimet e Shpejta
-            </h2>
-            <div className="quick-actions-grid">
-              {QUICK_ACTIONS.map((action) => {
-                const Icon = action.icon;
-                return (
-                  <Link to={action.to} className="quick-action-card" key={action.to}>
-                    <div className="icon-wrapper">
-                      <Icon size={22} />
-                    </div>
-                    <span>{action.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
+          <VeprimetShpejta
+            profile={profile}
+            shifrat={shifratEVeprimeve}
+            onRuaj={(ide) => saveProfile({ ...profile, veprimetShpejta: ide })}
+          />
 
           {transactions.length === 0 && (
             <Alert variant="info" className="d-flex align-items-center justify-content-between flex-wrap gap-2">

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Container, Row, Col, Button, Modal, Form } from "react-bootstrap";
-import { Car, Fuel, Gauge, Route, Plus, Wrench, BarChart3, Droplets, Tags } from "lucide-react";
+import { Car, Fuel, Gauge, Route, Plus, Wrench, BarChart3, Droplets, Tags, Settings2, Trash2 } from "lucide-react";
 import NavBar from "../Components/NavBar";
 import Footer from "../Components/Footer";
 import PageTitle from "../Components/PageTitle";
@@ -11,13 +11,15 @@ import Tabela from "../Components/Tabela/Tabela";
 import Zgjedhesi from "../Components/Zgjedhesi";
 import { Kpi, Panel, ProgressBar, Empty } from "../Components/Ui";
 import { useData } from "../Context/DataContext";
+import { useDialog } from "../Context/DialogContext";
+import { makeId } from "../lib/db";
 import { emriIPlote, eshteArkivuar, pemaKategorive } from "../lib/kategorite";
 import { getIcon } from "../lib/icons";
 import { formatDate, formatNumber, plainAmount, todayISO } from "../lib/format";
 import { MONTHS_SHORT } from "../lib/options";
 import {
-  karburantiId, mbushjet, permbledhjaKarburantit, shpenzimetEMakines, shpenzimetMujore, shpenzimetTjera,
-  zgjedhjaEKategorive,
+  gjendjaEServisit, intervaletEServisit, karburantiId, kilometrazhi, listaEMakinave, LLOJET_E_SERVISIT, mbushjet,
+  metodaKonsumit, permbledhjaKarburantit, profiliIMakines, transaksionetEMakines, servisiId, shpenzimetEMakines, shpenzimetMujore, shpenzimetTjera, zgjedhjaEKategorive,
 } from "../lib/makina";
 import "./Styles/PremiumTheme.css";
 import "./Styles/DizajniPergjithshem.css";
@@ -51,8 +53,24 @@ function kufijte(periudha, sot) {
  * reads, and «Mbushje e re» opens the ordinary transaction form with the fuel category chosen.
  */
 function Makina() {
-  const { transactions, categories, profile, loading, money, simboli, llogariaKryesore, saveProfile } = useData();
+  const {
+    transactions: teGjithaTransaksionet, categories, profile: profiliPlote, loading, money, simboli, llogariaKryesore,
+    saveProfile,
+  } = useData();
+  // Several cars (lib/makina.js): the page reads one at a time. From here on `transactions` holds
+  // only this car's expenses (plus everything that is not a car's) and `profile` carries this car's
+  // settings, so every figure below is the chosen car's without knowing there are others.
+  const makinat = listaEMakinave(profiliPlote);
+  const [makinaZgjedhur, setMakinaZgjedhur] = useState(null);
+  const makina = makinat.find((m) => m.id === makinaZgjedhur) || makinat[0];
+  const profile = useMemo(() => profiliIMakines(profiliPlote, makina), [profiliPlote, makina]);
+  const transactions = useMemo(
+    () => transaksionetEMakines(teGjithaTransaksionet, categories, profiliPlote, makina.id),
+    [teGjithaTransaksionet, categories, profiliPlote, makina.id]
+  );
+  const [menaxhoMakinat, setMenaxhoMakinat] = useState(false);
   const [zgjedhKategorite, setZgjedhKategorite] = useState(false);
+  const [cilesimet, setCilesimet] = useState(false);
   const [periudha, setPeriudha] = useState("gjitha");
   const [forma, setForma] = useState(null);
   const sot = todayISO();
@@ -72,6 +90,9 @@ function Makina() {
   const maxMuaji = Math.max(...mujore.map((m) => m.vlera), 0);
   const maxKategori = Math.max(...shpenzimet.rreshtat.map((r) => r.vlera), 0);
   const kategoriaKarburantit = categories.find((c) => c.id === karburantiId(profile));
+  const kategoriaServisit = categories.find((c) => c.id === servisiId(profile));
+  const servisi = useMemo(() => gjendjaEServisit(transactions, categories, profile), [transactions, categories, profile]);
+  const kmTani = useMemo(() => kilometrazhi(transactions, categories, profile), [transactions, categories, profile]);
 
   // What the car costs per kilometre all in: everything the car took over the kilometres the fills
   // recorded in the same period. Only shown when the period has kilometres at all.
@@ -82,6 +103,7 @@ function Makina() {
     Data: formatDate(m.tx.data),
     Përshkrimi: m.tx.pershkrimi || emriIPlote(categories, m.tx.kategoriaId),
     Litra: m.litra ? numer(m.litra, 2) : "",
+    // The road this fill's fuel covered - under "paraprake" typed on the next fill (lib/makina.js).
     Km: m.km ? `${numer(m.km, 1)} km` : "",
     [`${simboli}/L`]: m.cmimi ? numer(m.cmimi, 3) : "",
     Konsumi: m.konsumi ? `${numer(m.konsumi, 2)} L/100 km` : "",
@@ -106,7 +128,7 @@ function Makina() {
   // «Shpenzim Tjetër» opens on the car's first non-fuel category - usually «Servis & Gomat» - and
   // the picker in the form offers the rest.
   const shpenzimTjeter = () =>
-    setForma({ lloji: "shpenzim", kategoriaId: zgjedhura[0] || "", llogariaId: llogariaKryesore?.id || "" });
+    setForma({ lloji: "shpenzim", kategoriaId: zgjedhura[0] || "", llogariaId: llogariaKryesore?.id || "", makinaId: makina.id });
 
   if (loading) return <PageLoading title="Makina" />;
 
@@ -126,7 +148,9 @@ function Makina() {
             <Button
               className="btn-primary"
               disabled={!kategoriaKarburantit}
-              onClick={() => setForma({ lloji: "shpenzim", kategoriaId: karburantiId(profile), llogariaId: llogariaKryesore?.id || "" })}
+              onClick={() =>
+                setForma({ lloji: "shpenzim", kategoriaId: karburantiId(profile), llogariaId: llogariaKryesore?.id || "", makinaId: makina.id })
+              }
             >
               <Plus size={16} className="me-1" /> Mbushje e Re
             </Button>
@@ -136,12 +160,36 @@ function Makina() {
             <Button variant="outline-light" size="sm" onClick={shpenzimTjeter}>
               <Wrench size={14} className="me-1" /> Shpenzim Tjetër (servis, parkim, sigurim…)
             </Button>
+            <Button
+              variant="outline-light"
+              size="sm"
+              disabled={!kategoriaServisit}
+              onClick={() =>
+                setForma({ lloji: "shpenzim", kategoriaId: servisiId(profile), llogariaId: llogariaKryesore?.id || "", makinaId: makina.id })
+              }
+            >
+              <Wrench size={14} className="me-1" /> Servis
+            </Button>
             <Button variant="outline-light" size="sm" onClick={() => setZgjedhKategorite(true)}>
               <Tags size={14} className="me-1" /> Kategoritë e makinës ({zgjedhura.length + 1})
             </Button>
+            <Button variant="outline-light" size="sm" onClick={() => setCilesimet(true)}>
+              <Settings2 size={14} className="me-1" /> Cilësimet (servisi, km)
+            </Button>
+            <Button variant="outline-light" size="sm" onClick={() => setMenaxhoMakinat(true)}>
+              <Car size={14} className="me-1" /> Makinat ({makinat.length})
+            </Button>
           </div>
 
-          <div className="fcp-makina-periudha mb-3">
+          <div className="fcp-makina-periudha mb-3 d-flex flex-wrap gap-2">
+            {makinat.length > 1 && (
+              <Zgjedhesi
+                opsionet={makinat.map((m) => ({ value: m.id, label: m.emri || "Makina" }))}
+                titulli="Makina"
+                value={makina.id}
+                onChange={setMakinaZgjedhur}
+              />
+            )}
             <Zgjedhesi opsionet={PERIUDHAT} titulli="Periudha" value={periudha} onChange={setPeriudha} />
           </div>
 
@@ -181,6 +229,34 @@ function Makina() {
               color="violet"
             />
           </Row>
+
+          <div className="mb-3">
+          <Panel title="Servisi" icon={Wrench}>
+            <div className="fcp-row-sub mb-2">
+              {kmTani
+                ? `Kilometrazha tani ≈ ${numer(kmTani.km, 0)} km (leximi ${numer(kmTani.leximi.km, 0)} km më ${formatDate(kmTani.leximi.data)}${kmTani.shtuar > 0 ? ` + ${numer(kmTani.shtuar, 0)} km nga mbushjet pas tij` : ""})`
+                : "Kilometrazha s'dihet ende - shkruajeni te Cilësimet, te një mbushje ose te servisi."}
+            </div>
+            {servisi.map((s) => (
+              <div className="fcp-row" key={s.id}>
+                <div className="fcp-row-icon">
+                  <Wrench size={16} />
+                </div>
+                <div className="fcp-row-main">
+                  <div className="fcp-row-title">{s.emri}</div>
+                  <div className="fcp-row-sub">
+                    {s.iFundit
+                      ? `I fundit: ${numer(s.iFundit.km, 0)} km${s.iFundit.data ? ` (${formatDate(s.iFundit.data)})` : ""} · i radhës: ${numer(s.iRadhes, 0)} km · çdo ${numer(s.intervali, 0)} km`
+                      : `Asnjë ${s.emri.toLowerCase()} me kilometrazhë - shtojeni me «Servis» ose te Cilësimet · çdo ${numer(s.intervali, 0)} km`}
+                  </div>
+                </div>
+                <div className={`fcp-row-value ${s.mbeten !== null && s.mbeten <= 0 ? "fcp-neg" : s.mbeten !== null && s.mbeten <= 1000 ? "text-warning" : ""}`}>
+                  {s.mbeten === null ? "-" : s.mbeten > 0 ? `edhe ${numer(s.mbeten, 0)} km` : `kaloi ${numer(-s.mbeten, 0)} km`}
+                </div>
+              </div>
+            ))}
+          </Panel>
+          </div>
 
           <Row className="g-3 mb-3">
             <Col xl={6}>
@@ -284,8 +360,36 @@ function Makina() {
             karburanti={karburantiId(profile)}
             zgjedhura={zgjedhura}
             onRuaj={async (lista) => {
-              await saveProfile({ kategoriteMakines: [karburantiId(profile), ...lista] });
+              // The whole profile goes back: putProfile replaces the record, and saving only this field
+              // (2.41.0) wiped the name, currency and every other setting.
+              await saveProfile({ ...profiliPlote, kategoriteMakines: [karburantiId(profile), ...lista] });
               setZgjedhKategorite(false);
+            }}
+          />
+
+          <CilesimetEMakines
+            show={cilesimet}
+            onHide={() => setCilesimet(false)}
+            profile={profile}
+            sot={sot}
+            emri={makinat.length > 1 ? makina.emri : ""}
+            onRuaj={async (ndryshimet) => {
+              // The settings belong to the car on screen; the list is written whole, the first time too.
+              await saveProfile({
+                ...profiliPlote,
+                makinat: makinat.map((m) => (m.id === makina.id ? { ...m, ...ndryshimet } : m)),
+              });
+              setCilesimet(false);
+            }}
+          />
+
+          <MenaxhimiIMakinave
+            show={menaxhoMakinat}
+            onHide={() => setMenaxhoMakinat(false)}
+            makinat={makinat}
+            onRuaj={async (lista) => {
+              await saveProfile({ ...profiliPlote, makinat: lista });
+              setMenaxhoMakinat(false);
             }}
           />
 
@@ -295,6 +399,176 @@ function Makina() {
 
       <Footer />
     </div>
+  );
+}
+
+const METODAT = [
+  { value: "paraprake", label: "Zero te çdo mbushje - km i takojnë mbushjes së kaluar" },
+  { value: "plot", label: "Plot-plot - km i takojnë mbushjes ku shkruhen" },
+];
+
+const pozitivOseBosh = (v) => {
+  const n = Number(String(v ?? "").replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+};
+
+/**
+ * The car's settings: how the trip meter is read, the service intervals, a service done before the
+ * app was used, and an odometer reading. All on the profile (lib/makina.js).
+ */
+function CilesimetEMakines({ show, onHide, profile, sot, emri, onRuaj }) {
+  const fillimi = () => {
+    const i = intervaletEServisit(profile);
+    const f = profile?.servisi?.iFundit ?? {};
+    return {
+      metoda: metodaKonsumit(profile),
+      vogel: String(i.vogel),
+      madh: String(i.madh),
+      fundVogel: f.vogel?.km ? String(f.vogel.km) : "",
+      fundMadh: f.madh?.km ? String(f.madh.km) : "",
+      km: profile?.kilometrazhi?.km ? String(profile.kilometrazhi.km) : "",
+    };
+  };
+  const [f, setF] = useState(fillimi);
+  const [ruhet, setRuhet] = useState(false);
+  const ndrysho = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const fusha = (k, label, placeholder) => (
+    <Form.Group className="mb-2" controlId={`mk-${k}`}>
+      <Form.Label>{label}</Form.Label>
+      <Form.Control type="text" inputMode="numeric" placeholder={placeholder} value={f[k]} onChange={ndrysho(k)} />
+    </Form.Group>
+  );
+
+  const ruaj = async () => {
+    const vjeter = profile?.servisi?.iFundit ?? {};
+    const baza = (km, para) => (km === null ? null : km === para?.km ? para : { km, data: sot });
+    const kmRi = pozitivOseBosh(f.km);
+    setRuhet(true);
+    try {
+      await onRuaj({
+        metodaKonsumit: f.metoda,
+        servisi: {
+          intervalet: { vogel: pozitivOseBosh(f.vogel) ?? 13000, madh: pozitivOseBosh(f.madh) ?? 80000 },
+          iFundit: { vogel: baza(pozitivOseBosh(f.fundVogel), vjeter.vogel), madh: baza(pozitivOseBosh(f.fundMadh), vjeter.madh) },
+        },
+        // A reading keeps its date until the number changes; a new number is today's.
+        kilometrazhi:
+          kmRi === null ? null : kmRi === profile?.kilometrazhi?.km ? profile.kilometrazhi : { km: kmRi, data: sot },
+      });
+    } finally {
+      setRuhet(false);
+    }
+  };
+
+  return (
+    <Modal show={show} onHide={onHide} onEnter={() => setF(fillimi())} centered scrollable className="sp-modal">
+      <Modal.Header closeButton>
+        <Modal.Title>Cilësimet e makinës{emri ? ` - ${emri}` : ""}</Modal.Title>
+      </Modal.Header>
+      <Modal.Body>
+        <div className="mb-3">
+          <Zgjedhesi
+            opsionet={METODAT}
+            titulli="Numëruesi i rrugës (trip)"
+            value={f.metoda}
+            onChange={(v) => setF((p) => ({ ...p, metoda: v }))}
+          />
+          <p className="fcp-modal-hint mt-1">
+            Nëse e ktheni trip-in në zero sa herë që mbushni (edhe me 20 €), kilometrat që shkruani te mbushja e
+            radhës janë rruga e mbushjes së kaluar - zgjidhni të parën. Nëse mbushni gjithmonë plot, zgjidhni të dytën.
+          </p>
+        </div>
+        {fusha("km", "Kilometrazha tani (km në sahat)", "p.sh. 276997")}
+        {fusha("vogel", "Servisi i vogël çdo (km)", "13000")}
+        {fusha("madh", "Servisi i madh çdo (km)", "80000")}
+        <p className="fcp-modal-hint mt-2 mb-1">
+          Servisi i fundit para se ta përdornit aplikacionin (opsionale) - servisët e rinj i shtoni me «Servis».
+        </p>
+        {fusha("fundVogel", `${LLOJET_E_SERVISIT[0].emri} i fundit në (km)`, "p.sh. 270000")}
+        {fusha("fundMadh", `${LLOJET_E_SERVISIT[1].emri} i fundit në (km)`, "p.sh. 200000")}
+      </Modal.Body>
+      <Modal.Footer>
+        <Button variant="outline-light" onClick={onHide}>
+          Anulo
+        </Button>
+        <Button className="btn-primary" disabled={ruhet} onClick={ruaj}>
+          Ruaj
+        </Button>
+      </Modal.Footer>
+    </Modal>
+  );
+}
+
+/**
+ * The cars: rename, add, remove. Removing one does not touch its expenses - they carry an id no car
+ * has any more, and an expense like that belongs to the first car (lib/makina.js), so nothing is
+ * lost from the ledger or from the totals; the confirmation says where they go.
+ */
+function MenaxhimiIMakinave({ show, onHide, makinat, onRuaj }) {
+  const dialog = useDialog();
+  const [lista, setLista] = useState(makinat);
+  const [ruhet, setRuhet] = useState(false);
+  const ndrysho = (id, emri) => setLista((p) => p.map((m) => (m.id === id ? { ...m, emri } : m)));
+  const hiq = async (m) => {
+    const ok = await dialog.confirm(
+      `Ta heq makinën «${m.emri || "Makina"}»? Shpenzimet e saj mbeten dhe kalojnë te makina e parë në listë.`,
+      { title: "Hiq makinën" }
+    );
+    if (ok) setLista((p) => p.filter((x) => x.id !== m.id));
+  };
+
+  return (
+    <Modal show={show} onHide={onHide} onEnter={() => setLista(makinat)} centered scrollable className="sp-modal">
+      <Modal.Header closeButton>
+        <Modal.Title>Makinat</Modal.Title>
+      </Modal.Header>
+      <Modal.Body>
+        <p className="fcp-modal-hint">
+          Kur keni më shumë se një makinë, te mbushja, servisi dhe shpenzimet e tjera të makinës zgjidhni cilës i
+          takojnë, dhe faqja i tregon veç e veç. Secila makinë ka cilësimet e veta (servisi, kilometrazha).
+        </p>
+        {lista.map((m, i) => (
+          <div key={m.id} className="d-flex align-items-center gap-2 mb-2">
+            <Form.Control
+              type="text"
+              aria-label={`Emri i makinës ${i + 1}`}
+              placeholder="p.sh. Caddy"
+              value={m.emri || ""}
+              onChange={(e) => ndrysho(m.id, e.target.value)}
+            />
+            <Button variant="outline-light" size="sm" aria-label="Hiq makinën" disabled={lista.length === 1} onClick={() => hiq(m)}>
+              <Trash2 size={14} />
+            </Button>
+          </div>
+        ))}
+        <Button
+          variant="outline-light"
+          size="sm"
+          onClick={() => setLista((p) => [...p, { id: makeId("makina"), emri: `Makina ${p.length + 1}` }])}
+        >
+          <Plus size={14} className="me-1" /> Shto makinë
+        </Button>
+      </Modal.Body>
+      <Modal.Footer>
+        <Button variant="outline-light" onClick={onHide}>
+          Anulo
+        </Button>
+        <Button
+          className="btn-primary"
+          disabled={ruhet}
+          onClick={async () => {
+            setRuhet(true);
+            try {
+              await onRuaj(lista.map((m) => ({ ...m, emri: (m.emri || "").trim() || "Makina" })));
+            } finally {
+              setRuhet(false);
+            }
+          }}
+        >
+          Ruaj
+        </Button>
+      </Modal.Footer>
+    </Modal>
   );
 }
 
